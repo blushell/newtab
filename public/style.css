@@ -98,7 +98,7 @@ button, input, select { font: inherit; }
 /* Status cards */
 .status { width: 100%; max-width: 640px; margin-top: 12px; display: flex; flex-wrap: wrap; gap: 10px; }
 .card {
-  flex: 1 1 240px; min-width: 0; padding: 10px 12px; border-radius: 12px;
+  flex: 1 1 240px; min-width: 0; padding: 14px 16px; border-radius: 12px;
   border: 1px solid var(--border); background: var(--surface); color: var(--text);
 }
 a.card:hover { border-color: #3A404A; }
@@ -107,18 +107,19 @@ a.card:hover { border-color: #3A404A; }
 .row b { color: var(--white); font-weight: 600; }
 .row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.claude { display: flex; align-items: center; gap: 12px; }
+.claude { display: flex; align-items: center; gap: 14px; }
 .claude-tile {
   flex: none; width: 34px; height: 34px; border-radius: 9px; background: var(--claude);
   display: flex; align-items: center; justify-content: center;
 }
-.claude-body { flex: 1; min-width: 0; align-self: stretch; display: flex; flex-direction: column; justify-content: space-between; gap: 5px; }
-.bar { height: 7px; border-radius: 4px; background: var(--track); overflow: hidden; }
+.claude-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.meter { display: flex; flex-direction: column; gap: 6px; }
+.bar { height: 6px; border-radius: 3px; background: var(--track); overflow: hidden; }
 .bar > div { height: 100%; width: 0; border-radius: 4px; background: var(--green); transition: width .4s ease; }
 .bar > div.warn { background: #E0AF68; }
 .bar > div.high { background: #F7768E; }
 
-.github { display: flex; flex-direction: column; gap: 6px; }
+.github { display: flex; flex-direction: column; justify-content: center; gap: 8px; }
 .streak { display: flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; color: var(--white); }
 .gh-grid { display: grid; grid-template-columns: repeat(18, minmax(0, 1fr)); gap: 2px; }
 .gh-grid span { aspect-ratio: 1; border-radius: 3px; background: #21262D; }
