@@ -73,6 +73,7 @@ button, input, select { font: inherit; }
 .date { margin-top: 12px; font-size: 18px; color: var(--muted); }
 
 .search {
+  position: relative;
   width: 100%; max-width: 640px; height: 56px; padding: 0 20px; border-radius: 28px;
   background: var(--surface-2); border: 1px solid var(--border);
   display: flex; align-items: center; gap: 12px; color: var(--muted);
@@ -167,6 +168,34 @@ a.card:hover { border-color: #3A404A; }
 .ghost-btn.danger:hover { color: #F7768E; border-color: #F7768E; }
 .settings-actions { display: flex; gap: 8px; padding-top: 16px; }
 .settings-actions .ghost-btn { flex: 1; border-style: solid; }
+
+/* Bangs */
+.bang-chip {
+  flex: none; height: 26px; padding: 0 10px; border-radius: 13px; display: flex; align-items: center;
+  background: #23282F; color: var(--text-2); font-size: 12px;
+}
+.bang-menu {
+  position: absolute; top: calc(100% + 8px); left: 0; right: 0; z-index: 5;
+  padding: 6px; border-radius: 16px; border: 1px solid var(--border); background: var(--surface);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, .45); max-height: 320px; overflow-y: auto;
+}
+.bang-menu.all { max-height: 420px; }
+.bang-head {
+  display: flex; justify-content: space-between; gap: 12px; padding: 6px 10px 8px;
+  font-size: 12px; color: var(--text); border-bottom: 1px solid #23282F; margin-bottom: 4px;
+}
+.bang-item {
+  display: grid; grid-template-columns: 96px 1fr auto; align-items: center; gap: 12px;
+  min-height: 38px; padding: 0 10px; border-radius: 10px; cursor: pointer; font-size: 14px; color: var(--text);
+}
+.bang-item[aria-selected="true"] { background: #23282F; }
+.bang-trigger { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; color: var(--accent); }
+.bang-host { font-size: 12px; color: var(--muted); }
+.bang-empty { padding: 10px; font-size: 13px; color: var(--muted); }
+.bang-editor { display: flex; flex-direction: column; gap: 8px; }
+.bang-row { display: grid; grid-template-columns: 0.6fr 1fr 1.6fr auto; gap: 6px; align-items: center; }
+.bang-row input { min-width: 0; height: 34px !important; font-size: 12px; }
+.hint code { font-family: ui-monospace, Consolas, monospace; color: var(--text-2); }
 
 @media (max-width: 640px) {
   .topbar { padding: 16px 20px; }

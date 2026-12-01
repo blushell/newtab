@@ -18,6 +18,7 @@
     githubUser: '',
     claudeUrl: '',
     claudeToken: '',
+    bangs: [],
     shortcuts: [
       { name: 'GitHub', url: 'https://github.com' },
       { name: 'Claude', url: 'https://claude.ai' },
@@ -101,7 +102,7 @@
     document.querySelectorAll('[data-widget]').forEach((n) => { n.hidden = !settings.show[n.dataset.widget]; });
     document.querySelector('.status').hidden = !settings.show.claude && !settings.show.github;
     const engine = ENGINES[settings.engine] || ENGINES.google;
-    $('q').placeholder = `Search ${engine.name} or type a URL`;
+    $('q').placeholder = `Search ${engine.name}, type a URL, or !bang`;
   }
 
   // ---------- Clock ----------
@@ -131,16 +132,199 @@
     if (/\s/.test(s)) return false;
     return /^(localhost(:\d+)?|[\w-]+(\.[\w-]+)+)(:\d+)?(\/.*)?$/i.test(s);
   }
+  // ---------- Bangs ----------
+  // "%s" is replaced by the search terms. A bang with no terms opens the site itself.
+  const BUILTIN_BANGS = [
+    ['g', 'Google', 'https://www.google.com/search?q=%s'],
+    ['gi', 'Google Images', 'https://www.google.com/search?tbm=isch&q=%s'],
+    ['gn', 'Google News', 'https://news.google.com/search?q=%s'],
+    ['maps', 'Google Maps', 'https://www.google.com/maps/search/%s'],
+    ['tr', 'Google Translate', 'https://translate.google.com/?sl=auto&tl=en&text=%s'],
+    ['ddg', 'DuckDuckGo', 'https://duckduckgo.com/?q=%s'],
+    ['b', 'Bing', 'https://www.bing.com/search?q=%s'],
+    ['k', 'Kagi', 'https://kagi.com/search?q=%s'],
+    ['brave', 'Brave Search', 'https://search.brave.com/search?q=%s'],
+    ['c', 'Claude', 'https://claude.ai/new?q=%s'],
+    ['gpt', 'ChatGPT', 'https://chatgpt.com/?q=%s'],
+    ['pplx', 'Perplexity', 'https://www.perplexity.ai/search?q=%s'],
+    ['yt', 'YouTube', 'https://www.youtube.com/results?search_query=%s'],
+    ['w', 'Wikipedia', 'https://en.wikipedia.org/w/index.php?search=%s'],
+    ['wt', 'Wiktionary', 'https://en.wiktionary.org/w/index.php?search=%s'],
+    ['r', 'Reddit', 'https://www.reddit.com/search/?q=%s'],
+    ['x', 'X', 'https://x.com/search?q=%s'],
+    ['hn', 'Hacker News', 'https://hn.algolia.com/?q=%s'],
+    ['gh', 'GitHub', 'https://github.com/search?type=repositories&q=%s'],
+    ['ghc', 'GitHub code', 'https://github.com/search?type=code&q=%s'],
+    ['so', 'Stack Overflow', 'https://stackoverflow.com/search?q=%s'],
+    ['mdn', 'MDN Web Docs', 'https://developer.mozilla.org/en-US/search?q=%s'],
+    ['npm', 'npm', 'https://www.npmjs.com/search?q=%s'],
+    ['pypi', 'PyPI', 'https://pypi.org/search/?q=%s'],
+    ['crates', 'crates.io', 'https://crates.io/search?q=%s'],
+    ['go', 'Go packages', 'https://pkg.go.dev/search?q=%s'],
+    ['dh', 'Docker Hub', 'https://hub.docker.com/search?q=%s'],
+    ['caniuse', 'Can I use', 'https://caniuse.com/?search=%s'],
+    ['aw', 'Arch Wiki', 'https://wiki.archlinux.org/index.php?search=%s'],
+    ['unraid', 'Unraid forums', 'https://forums.unraid.net/search/?q=%s'],
+    ['a', 'Amazon.ca', 'https://www.amazon.ca/s?k=%s'],
+    ['ebay', 'eBay.ca', 'https://www.ebay.ca/sch/i.html?_nkw=%s'],
+    ['imdb', 'IMDb', 'https://www.imdb.com/find/?q=%s'],
+    ['spotify', 'Spotify', 'https://open.spotify.com/search/%s'],
+    ['twitch', 'Twitch', 'https://www.twitch.tv/search?term=%s'],
+    ['wa', 'Wolfram Alpha', 'https://www.wolframalpha.com/input?i=%s'],
+    ['ud', 'Urban Dictionary', 'https://www.urbandictionary.com/define.php?term=%s'],
+  ].map(([t, n, u]) => ({ t, n, u }));
+
+  function bangList() {
+    const custom = (settings.bangs || [])
+      .filter((b) => b.t && b.u)
+      .map((b) => ({ t: b.t.replace(/^!+/, '').trim().toLowerCase(), n: b.n || b.t, u: b.u, custom: true }));
+    const seen = new Set(custom.map((b) => b.t));
+    return [...custom, ...BUILTIN_BANGS.filter((b) => !seen.has(b.t))];
+  }
+  const findBang = (t) => bangList().find((b) => b.t === t.toLowerCase());
+  const bangHost = (b) => { try { return new URL(b.u.replace('%s', '')).hostname.replace(/^www\./, ''); } catch { return ''; } };
+
+  // "!yt cats", "cats !yt" or "cats !yt more" all work, like DuckDuckGo.
+  function parseBang(q) {
+    const words = q.split(/\s+/);
+    const i = words.findIndex((w) => /^![^\s!]+$/.test(w));
+    if (i === -1) return null;
+    const trigger = words[i].slice(1);
+    const rest = words.filter((_, j) => j !== i).join(' ').trim();
+    return { trigger, rest };
+  }
+
+  function bangUrl(q) {
+    const p = parseBang(q);
+    if (!p) return null;
+    const b = findBang(p.trigger);
+    if (!b) return 'https://duckduckgo.com/?q=' + encodeURIComponent(q); // DuckDuckGo knows 13,000+ bangs
+    if (!p.rest) { try { return new URL(b.u.replace('%s', '')).origin; } catch { /* fall through */ } }
+    return b.u.split('%s').join(encodeURIComponent(p.rest));
+  }
+
   $('search-form').addEventListener('submit', (e) => {
     e.preventDefault();
     const q = $('q').value.trim();
     if (!q) return;
-    if (looksLikeUrl(q)) {
-      location.href = /^[a-z][a-z0-9+.-]*:\/\//i.test(q) ? q : 'https://' + q;
-    } else {
-      location.href = (ENGINES[settings.engine] || ENGINES.google).url + encodeURIComponent(q);
-    }
+    if (/^!bangs?$/i.test(q)) { showBangs(); return; }
+    const viaBang = bangUrl(q);
+    if (viaBang) location.href = viaBang;
+    else if (looksLikeUrl(q)) location.href = /^[a-z][a-z0-9+.-]*:\/\//i.test(q) ? q : 'https://' + q;
+    else location.href = (ENGINES[settings.engine] || ENGINES.google).url + encodeURIComponent(q);
   });
+
+  // ---------- Bang suggestions ----------
+  const input = $('q');
+  const menu = $('bang-menu');
+  let menuItems = [];
+  let active = -1;
+
+  function bangMode(v) {
+    const m = /^!bangs?(?:\s+(.*))?$/i.exec(v);
+    if (m) return { kind: 'all', filter: (m[1] || '').trim().toLowerCase() };
+    const s = /^!([^\s!]*)$/.exec(v);
+    if (s) return { kind: 'suggest', filter: s[1].toLowerCase() };
+    return null;
+  }
+
+  const rank = (b, f) => (b.t === f ? 0 : b.t.startsWith(f) ? 1 : 2);
+  function renderMenu() {
+    const mode = bangMode(input.value);
+    if (!mode) return closeMenu();
+    const all = bangList();
+    let items;
+    if (mode.kind === 'all') {
+      items = all.filter((b) => !mode.filter || b.t.includes(mode.filter) || b.n.toLowerCase().includes(mode.filter));
+      items.sort((x, y) => x.t.localeCompare(y.t));
+    } else {
+      const f = mode.filter;
+      items = all
+        .filter((b) => b.t.startsWith(f) || (f.length > 1 && b.n.toLowerCase().includes(f)))
+        .sort((x, y) => rank(x, f) - rank(y, f) || x.t.length - y.t.length || x.t.localeCompare(y.t))
+        .slice(0, 7);
+    }
+    menuItems = items;
+    active = items.length ? 0 : -1;
+    menu.replaceChildren();
+    if (mode.kind === 'all') {
+      menu.append(el('div', { class: 'bang-head' }, [
+        el('span', { text: `All bangs · ${items.length}` }),
+        el('span', { class: 'muted', text: 'Type to filter, or try any DuckDuckGo bang' })
+      ]));
+    }
+    if (!items.length) {
+      menu.append(el('div', { class: 'bang-empty', text: mode.kind === 'all' ? 'No bangs match.' : `!${mode.filter} isn't saved here, so it will go to DuckDuckGo.` }));
+    }
+    items.forEach((b, i) => {
+      menu.append(el('div', {
+        class: 'bang-item', role: 'option', id: 'bang-opt-' + i, 'aria-selected': String(i === active),
+        onmousedown: (e) => { e.preventDefault(); pick(i); },
+        onmousemove: () => setActive(i)
+      }, [
+        el('span', { class: 'bang-trigger', text: '!' + b.t }),
+        el('span', { class: 'bang-name', text: b.n }),
+        el('span', { class: 'bang-host', text: b.custom ? 'custom' : bangHost(b) })
+      ]));
+    });
+    menu.classList.toggle('all', mode.kind === 'all');
+    menu.hidden = false;
+    input.setAttribute('aria-expanded', 'true');
+    setActive(active);
+  }
+  function setActive(i) {
+    active = i;
+    menu.querySelectorAll('.bang-item').forEach((n, j) => n.setAttribute('aria-selected', String(j === i)));
+    if (i >= 0) {
+      input.setAttribute('aria-activedescendant', 'bang-opt-' + i);
+      const n = $('bang-opt-' + i);
+      if (n) n.scrollIntoView({ block: 'nearest' });
+    } else input.removeAttribute('aria-activedescendant');
+  }
+  function closeMenu() {
+    menu.hidden = true;
+    menuItems = []; active = -1;
+    input.setAttribute('aria-expanded', 'false');
+    input.removeAttribute('aria-activedescendant');
+  }
+  function pick(i) {
+    const b = menuItems[i];
+    if (!b) return;
+    input.value = '!' + b.t + ' ';
+    closeMenu();
+    input.focus();
+    updateBangChip();
+  }
+  function showBangs() { input.value = '!bangs '; input.focus(); renderMenu(); }
+
+  // Small label on the right of the search bar showing where a bang will go.
+  function updateBangChip() {
+    const chip = $('bang-chip');
+    const p = parseBang(input.value);
+    const b = p && p.trigger && !/^bangs?$/i.test(p.trigger) ? findBang(p.trigger) : null;
+    if (p && !/^bangs?$/i.test(p.trigger) && /\s/.test(input.value)) {
+      chip.textContent = b ? b.n : 'DuckDuckGo';
+      chip.hidden = false;
+    } else chip.hidden = true;
+  }
+
+  input.addEventListener('input', () => { renderMenu(); updateBangChip(); });
+  input.addEventListener('focus', renderMenu);
+  input.addEventListener('blur', () => setTimeout(closeMenu, 100));
+  input.addEventListener('keydown', (e) => {
+    if (menu.hidden || !menuItems.length) { if (e.key === 'Escape') closeMenu(); return; }
+    if (e.key === 'ArrowDown') { e.preventDefault(); setActive((active + 1) % menuItems.length); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((active - 1 + menuItems.length) % menuItems.length); }
+    else if (e.key === 'Enter' && active >= 0) {
+      const mode = bangMode(input.value);
+      // "!yt" + Enter with nothing else typed opens the site; otherwise complete the bang.
+      if (mode && mode.kind === 'suggest' && menuItems[active].t === mode.filter) { closeMenu(); return; }
+      e.preventDefault(); pick(active);
+    }
+    else if (e.key === 'Tab') { e.preventDefault(); pick(active); }
+    else if (e.key === 'Escape') { e.preventDefault(); closeMenu(); }
+  });
+
   // Press "/" anywhere to jump to the search box.
   document.addEventListener('keydown', (e) => {
     const tag = (e.target.tagName || '').toLowerCase();
@@ -450,6 +634,7 @@
       else if (input.name in settings) input.value = settings[input.name];
     }
     renderShortcutEditor();
+    renderBangEditor();
     const src = claudeSource();
     $('claude-mode-hint').textContent =
       src === 'extension' ? 'Running as a browser add-on: usage is read from claude.ai with the account you are signed in to.'
@@ -473,7 +658,7 @@
   let refetchTimer = null;
   form.addEventListener('input', (e) => {
     const t = e.target;
-    if (!t.name || t.closest('.shortcut-editor')) return;
+    if (!t.name || t.closest('.shortcut-editor, .bang-editor')) return;
     const before = JSON.stringify([settings.claudeToken, settings.weatherKey, settings.location, settings.units, settings.githubUser, settings.claudeUrl, settings.show]);
     if (t.name.startsWith('show.')) settings.show[t.name.slice(5)] = t.checked;
     else if (t.name === 'clock24') settings.clock24 = t.value === 'true';
@@ -509,6 +694,28 @@
       ]));
     });
   }
+  function renderBangEditor() {
+    const box = $('bang-editor');
+    box.replaceChildren();
+    settings.bangs.forEach((b, i) => {
+      const update = (field) => (e) => { settings.bangs[i][field] = e.target.value; saveSettings(); };
+      box.append(el('div', { class: 'bang-row' }, [
+        el('input', { type: 'text', value: b.t, placeholder: 'yt', 'aria-label': `Bang ${i + 1} trigger`, oninput: update('t') }),
+        el('input', { type: 'text', value: b.n || '', placeholder: 'Name', 'aria-label': `Bang ${i + 1} name`, oninput: update('n') }),
+        el('input', { type: 'url', value: b.u, placeholder: 'https://example.com/search?q=%s', 'aria-label': `Bang ${i + 1} address`, oninput: update('u') }),
+        el('button', { type: 'button', class: 'mini-btn', 'aria-label': `Remove bang ${b.t || i + 1}`, text: '✕',
+          onclick: () => { settings.bangs.splice(i, 1); saveSettings(); renderBangEditor(); } })
+      ]));
+    });
+  }
+  $('bang-add').addEventListener('click', () => {
+    settings.bangs.push({ t: '', n: '', u: '' });
+    saveSettings(); renderBangEditor();
+    const rows = $('bang-editor').querySelectorAll('.bang-row');
+    rows[rows.length - 1].querySelector('input').focus();
+  });
+  $('bang-show').addEventListener('click', () => { toggleSettings(false); showBangs(); });
+
   $('shortcut-add').addEventListener('click', () => {
     settings.shortcuts.push({ name: '', url: '' });
     saveSettings(); renderShortcutEditor();
@@ -528,6 +735,7 @@
       try {
         const data = JSON.parse(await input.files[0].text());
         settings = { ...clone(DEFAULTS), ...data, show: { ...DEFAULTS.show, ...(data.show || {}) } };
+        if (!Array.isArray(settings.bangs)) settings.bangs = [];
         saveSettings(); fillForm(); renderAll(); refreshAll();
       } catch { $('settings-import').textContent = 'Invalid file'; setTimeout(() => { $('settings-import').textContent = 'Import'; }, 2000); }
     });

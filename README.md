@@ -15,7 +15,10 @@ docker run -d --name newtab --restart unless-stopped -p 8080:8080 \
 
 Or with Compose: copy [`docker-compose.yml`](docker-compose.yml), put the two values in a `.env` file next to it, and run `docker compose up -d`.
 
-Then open `http://<homelab>:8080` and set it as your browser's homepage. In Firefox: **Settings → Home → Homepage and new windows → Custom URLs**.
+Then open `http://<homelab>:8080` and set it as your browser's homepage.
+
+**Unraid:** the image carries Unraid's icon and WebUI labels. If you're filling in a template by hand, use
+`https://raw.githubusercontent.com/blushell/newtab/main/assets/logo.png` as the **Icon URL** and `http://[IP]:[PORT:8080]/` as the **WebUI**. In Firefox: **Settings → Home → Homepage and new windows → Custom URLs**.
 
 ### Environment variables
 
@@ -89,6 +92,7 @@ Needs Node 18 or newer. Open <http://localhost:8080>.
 public/            the page: index.html, style.css, app.js, icon.svg
   manifest.json    optional: load public/ as a Firefox/Chrome add-on instead
 server/server.js   serves public/ and /api/claude-usage
+assets/logo.png    Docker / Unraid icon (logo.svg is the source)
 Dockerfile
 docker-compose.yml example for your homelab
 .github/workflows/docker.yml  builds and publishes the image
