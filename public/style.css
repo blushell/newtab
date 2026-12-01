@@ -250,7 +250,63 @@ a.card:hover { border-color: #3A404A; }
 .bang-row input { min-width: 0; height: 34px !important; font-size: 12px; }
 .hint code { font-family: ui-monospace, Consolas, monospace; color: var(--text-2); }
 
+/* Calendar: next-up line */
+.next-up {
+  margin-top: 14px; display: inline-flex; align-items: center; gap: 10px; max-width: 100%;
+  height: 40px; padding: 0 16px 0 12px; border-radius: 20px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text); font-size: 14px;
+}
+.next-up:hover { border-color: #3A404A; }
+.next-dot { flex: none; width: 9px; height: 9px; border-radius: 5px; background: var(--accent); }
+.next-title { font-weight: 600; color: var(--white); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.next-time, .next-more { color: var(--muted); white-space: nowrap; }
+.next-more { font-size: 13px; }
+.chip {
+  flex: none; height: 22px; padding: 0 9px; border-radius: 11px; display: inline-flex; align-items: center;
+  background: #1E3A2A; color: #7EE2A0; font-size: 12px; font-weight: 600; white-space: nowrap;
+}
+.chip.now { background: #3A2A12; color: #F2C77E; }
+.chip:empty { display: none; }
+
+/* Calendar: month card */
+.calendar { flex: none; width: 100%; max-width: 640px; display: grid; grid-template-columns: 290px 1fr; gap: 22px; }
+.cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.cal-head h2 { font-size: 15px; }
+.cal-nav { display: flex; gap: 4px; }
+.cal-nav .mini-btn { width: 28px; height: 28px; font-size: 15px; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+.cal-dow { text-align: center; font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; padding-bottom: 2px; }
+.cal-day {
+  height: 40px; border: 0; border-radius: 8px; background: transparent; cursor: pointer; padding: 3px 0 0;
+  display: flex; flex-direction: column; align-items: center; gap: 3px; color: var(--text); font-size: 13px;
+}
+.cal-day:hover { background: #1F242C; }
+.cal-day .num { width: 26px; height: 26px; border-radius: 13px; display: flex; align-items: center; justify-content: center; }
+.cal-day.other { color: #4B535E; }
+.cal-day.today .num { background: var(--accent); color: #0F1115; font-weight: 700; }
+.cal-day[aria-pressed="true"] { background: #23282F; }
+.cal-dots { height: 5px; display: flex; gap: 2px; }
+.cal-dots span { width: 5px; height: 5px; border-radius: 3px; }
+.cal-side { border-left: 1px solid #23282F; padding-left: 20px; min-width: 0; display: flex; flex-direction: column; }
+.cal-side-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; }
+.cal-side-head h3 { margin: 0; font-size: 15px; font-weight: 600; color: var(--white); }
+.cal-side-head a { font-size: 12px; color: var(--muted); }
+.cal-side-head a:hover { color: var(--white); }
+.cal-list { margin: 0; padding: 0; list-style: none; }
+.cal-ev { display: flex; align-items: center; gap: 10px; padding: 7px 0; }
+.cal-ev.past { opacity: .5; }
+.cal-ev .cal-bar { flex: none; width: 3px; height: 30px; border-radius: 2px; background: var(--accent); }
+.cal-ev .when { flex: none; width: 64px; font-size: 12px; font-weight: 600; color: var(--text); }
+.cal-ev .what { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
+.cal-ev .what b { font-size: 13px; font-weight: 600; color: var(--white); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cal-ev .what span { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cal-ev .chip { height: 20px; font-size: 11px; padding: 0 8px; }
+.cal-empty { padding: 10px 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
+
 @media (max-width: 640px) {
+  .calendar { grid-template-columns: 1fr; }
+  .cal-side { border-left: 0; padding-left: 0; border-top: 1px solid #23282F; padding-top: 12px; }
+  .next-more { display: none; }
   .topbar { padding: 16px 56px 16px 20px; }
   #settings-btn { top: 16px; right: 12px; }
   .center { padding-top: 24px; }

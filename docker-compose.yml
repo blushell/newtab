@@ -1,6 +1,7 @@
 # Example for your homelab. Put the secrets in a .env file next to this one:
 #   CLAUDE_SESSION_KEY=sk-ant-sid01-...
 #   ACCESS_TOKEN=some-long-random-string   (optional, see README)
+#   CALENDAR_ICS=https://calendar.google.com/calendar/ical/.../basic.ics   (optional)
 services:
   newtab:
     image: ghcr.io/blushell/newtab:latest
@@ -11,4 +12,5 @@ services:
     environment:
       CLAUDE_SESSION_KEY: ${CLAUDE_SESSION_KEY}
       ACCESS_TOKEN: ${ACCESS_TOKEN:-}
+      CALENDAR_ICS: ${CALENDAR_ICS:-}
       TZ: America/Toronto

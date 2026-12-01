@@ -9,6 +9,8 @@
  *   CLAUDE_ORG_ID        optional; skip the organisation lookup
  *   CACHE_SECONDS        how long to reuse a usage reading (default 60)
  *   PUBLIC_DIR           folder with index.html etc. (default ../public next to this file)
+ *   CALENDAR_ICS         Google Calendar "secret address in iCal format" (several: separate with commas)
+ *   CALENDAR_COLORS      optional colours for those calendars, e.g. #7AA2F7,#2FD25A
  *   CLAUDE_BASE          override https://claude.ai/api (testing only)
  */
 'use strict';
@@ -17,6 +19,7 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const { parseICS, expandEvents } = require('./calendar');
 
 const PORT = Number(process.env.PORT) || 8080;
 const PUBLIC_DIR = path.resolve(process.env.PUBLIC_DIR || path.join(__dirname, '..', 'public'));
@@ -147,6 +150,56 @@ async function handleUsage(req, res) {
   }
 }
 
+// ---------- Calendar ----------
+const CAL_URLS = (process.env.CALENDAR_ICS || '').split(/[\s,]+/).filter(Boolean).map((u) => u.replace(/^webcal:\/\//i, 'https://'));
+const CAL_COLORS = (process.env.CALENDAR_COLORS || '').split(/[\s,]+/).filter(Boolean);
+const PALETTE = ['#7AA2F7', '#2FD25A', '#E0AF68', '#F7768E', '#BB9AF7', '#7DCFFF'];
+const CAL_CACHE_MS = 5 * 60 * 1000;
+const calCache = new Map(); // url -> { at, parsed, pending }
+
+async function loadCalendarFeed(url) {
+  const hit = calCache.get(url);
+  if (hit && hit.parsed && Date.now() - hit.at < CAL_CACHE_MS) return hit.parsed;
+  if (hit && hit.pending) return hit.pending;
+  const pending = (async () => {
+    const res = await fetch(url, { signal: AbortSignal.timeout(15000), headers: { Accept: 'text/calendar, */*' } });
+    if (!res.ok) throw tagged('upstream', `calendar returned ${res.status}`);
+    const parsed = parseICS(await res.text());
+    calCache.set(url, { at: Date.now(), parsed });
+    return parsed;
+  })();
+  calCache.set(url, { ...(hit || {}), pending });
+  try { return await pending; } catch (err) {
+    const prev = calCache.get(url);
+    calCache.set(url, { at: prev && prev.at, parsed: prev && prev.parsed });
+    if (prev && prev.parsed) return prev.parsed; // stale beats nothing
+    throw err;
+  }
+}
+
+async function handleCalendar(req, res, url) {
+  if (!CAL_URLS.length) return sendJson(res, 503, { error: 'not_configured', message: 'Set CALENDAR_ICS on the container.' });
+  if (!tokenOk(req)) return sendJson(res, 401, { error: 'unauthorized' });
+  const from = Date.parse(url.searchParams.get('start') || '');
+  const to = Date.parse(url.searchParams.get('end') || '');
+  if (!Number.isFinite(from) || !Number.isFinite(to) || to <= from || to - from > 120 * 864e5) {
+    return sendJson(res, 400, { error: 'bad_range', message: 'start and end must be dates at most 120 days apart' });
+  }
+  const results = await Promise.allSettled(CAL_URLS.map(loadCalendarFeed));
+  const events = [];
+  let failed = 0;
+  results.forEach((r, i) => {
+    if (r.status !== 'fulfilled') { failed++; log(`calendar ${i + 1} failed:`, r.reason && r.reason.message); return; }
+    const color = CAL_COLORS[i] || PALETTE[i % PALETTE.length];
+    for (const ev of expandEvents(r.value.events, from, to)) {
+      events.push({ title: ev.title, location: ev.location, allDay: ev.allDay, start: ev.start, end: ev.end, color, calendar: r.value.name || `Calendar ${i + 1}` });
+    }
+  });
+  if (failed === CAL_URLS.length) return sendJson(res, 502, { error: 'upstream', message: "Couldn't load the calendar feed" });
+  events.sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0));
+  sendJson(res, 200, { events, failed });
+}
+
 // ---------- HTTP ----------
 function sendJson(res, status, data, headers = {}) {
   const body = JSON.stringify(data);
@@ -185,9 +238,10 @@ const server = http.createServer((req, res) => {
   if (req.method !== 'GET' && req.method !== 'HEAD') return sendJson(res, 405, { error: 'method_not_allowed' });
   if (pathname === '/healthz') return sendJson(res, 200, { ok: true });
   if (pathname === '/api/config') {
-    return sendJson(res, 200, { claude: !!SESSION_KEY, tokenRequired: !!ACCESS_TOKEN });
+    return sendJson(res, 200, { claude: !!SESSION_KEY, calendar: CAL_URLS.length > 0, tokenRequired: !!ACCESS_TOKEN });
   }
   if (pathname === '/api/claude-usage') return void handleUsage(req, res);
+  if (pathname === '/api/calendar') return void handleCalendar(req, res, new URL(req.url, 'http://localhost')).catch((err) => { log('calendar error:', err.message); sendJson(res, 500, { error: 'internal' }); });
   if (pathname.startsWith('/api/')) return sendJson(res, 404, { error: 'not_found' });
   serveStatic(req, res, pathname);
 });
@@ -195,6 +249,7 @@ const server = http.createServer((req, res) => {
 server.listen(PORT, () => {
   log(`newtab listening on :${PORT}`);
   log(SESSION_KEY ? 'Claude usage: enabled' : 'Claude usage: disabled (CLAUDE_SESSION_KEY not set)');
+  log(CAL_URLS.length ? `Calendar: ${CAL_URLS.length} feed(s)` : 'Calendar: disabled (CALENDAR_ICS not set)');
   if (SESSION_KEY && !ACCESS_TOKEN) log('Note: ACCESS_TOKEN not set, so anyone who can reach this server can read your Claude usage.');
 });
 

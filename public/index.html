@@ -41,6 +41,13 @@
       <div class="clock" data-widget="clock">
         <div class="time" id="time">--:--</div>
         <div class="date" id="date"></div>
+        <a class="next-up" id="next-up" href="https://calendar.google.com" target="_blank" rel="noopener" hidden>
+          <span class="next-dot" id="next-dot"></span>
+          <span class="next-title" id="next-title"></span>
+          <span class="next-time" id="next-time"></span>
+          <span class="chip" id="next-chip"></span>
+          <span class="next-more" id="next-more"></span>
+        </a>
       </div>
 
       <form class="search" id="search-form" data-widget="search" role="search">
@@ -84,6 +91,26 @@
           <div class="row foot"><span id="gh-today"></span><span id="gh-last"></span></div>
         </a>
       </section>
+
+      <section class="card calendar" id="calendar" data-widget="calendar" aria-label="Calendar">
+        <div class="cal-month">
+          <div class="cal-head">
+            <h2 id="cal-title">Calendar</h2>
+            <span class="cal-nav">
+              <button type="button" class="mini-btn" id="cal-prev" aria-label="Previous month">‹</button>
+              <button type="button" class="mini-btn" id="cal-next" aria-label="Next month">›</button>
+            </span>
+          </div>
+          <div class="cal-grid" id="cal-grid"></div>
+        </div>
+        <div class="cal-side">
+          <div class="cal-side-head">
+            <h3 id="cal-side-title">Coming up</h3>
+            <a id="cal-open" href="https://calendar.google.com" target="_blank" rel="noopener">Open ↗</a>
+          </div>
+          <ul class="cal-list" id="cal-list"></ul>
+        </div>
+      </section>
     </main>
   </div>
 
@@ -105,6 +132,7 @@
         <label class="toggle">Shortcuts <input type="checkbox" name="show.shortcuts"></label>
         <label class="toggle">Claude usage <input type="checkbox" name="show.claude"></label>
         <label class="toggle">GitHub activity <input type="checkbox" name="show.github"></label>
+        <label class="toggle">Calendar <input type="checkbox" name="show.calendar"></label>
       </fieldset>
 
       <fieldset>
@@ -182,9 +210,22 @@
       </fieldset>
 
       <fieldset>
+        <legend>Server</legend>
+        <label>Access token <input name="claudeToken" type="password" autocomplete="off" spellcheck="false" placeholder="Only if the server sets ACCESS_TOKEN"></label>
+        <p class="hint">Used for Claude usage and your calendar. It's the ACCESS_TOKEN you set on the container.</p>
+      </fieldset>
+
+      <fieldset>
+        <legend>Calendar</legend>
+        <label>Week starts on
+          <select name="weekStart"><option value="0">Sunday</option><option value="1">Monday</option></select>
+        </label>
+        <p class="hint">Events come from the newtab server. In Google Calendar open <b>Settings → your calendar → Integrate calendar</b>, copy the <b>Secret address in iCal format</b>, and set it as <code>CALENDAR_ICS</code> on the container.</p>
+      </fieldset>
+
+      <fieldset>
         <legend>Claude usage</legend>
         <p class="hint" id="claude-mode-hint"></p>
-        <label>Access token <input name="claudeToken" type="password" autocomplete="off" spellcheck="false" placeholder="Only if the server sets ACCESS_TOKEN"></label>
         <label>Custom usage URL (optional) <input name="claudeUrl" type="url" placeholder="Leave empty to use this server"></label>
         <p class="hint">Only needed if the page is hosted somewhere other than the newtab server. Format is in the README.</p>
       </fieldset>

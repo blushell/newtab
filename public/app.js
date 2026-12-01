@@ -6,7 +6,7 @@
   // ---------- Settings ----------
   const STORE_KEY = 'newtab.settings.v1';
   const DEFAULTS = {
-    show: { logo: true, weather: true, clock: true, search: true, shortcuts: true, claude: true, github: true },
+    show: { logo: true, weather: true, clock: true, search: true, shortcuts: true, claude: true, github: true, calendar: true },
     logoText: 'newtab',
     logoImage: '',
     clock24: true,
@@ -28,6 +28,7 @@
     particleStyle: 'constellation',
     particleAmount: 1,
     forceMotion: false,
+    weekStart: 0,
     shortcuts: [
       { name: 'GitHub', url: 'https://github.com' },
       { name: 'Claude', url: 'https://claude.ai' },
@@ -740,6 +741,207 @@
     } catch { $('gh-last').textContent = ''; }
   }
 
+  // ---------- Calendar ----------
+  const cal = {
+    month: null,          // first day of the month on screen
+    selected: null,       // 'YYYY-MM-DD' or null for "Coming up"
+    monthEvents: new Map(),// 'YYYY-MM' -> { at, events }
+    upcoming: null,       // { at, events }
+    error: null,
+  };
+  const CAL_TTL = 5 * 6e4;
+  const dayKey = (d) => ymd(d);
+  const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+  const timeFmt = (d) => d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', hour12: !settings.clock24 }).replace(/\s?([ap])\.?m\.?$/i, (m, x) => ' ' + x.toLowerCase() + 'm');
+  const calAvailable = () => /^https?:$/.test(location.protocol) && !location.hostname.endsWith('github.io');
+
+  // Turn the API's events into Date objects once.
+  function hydrate(list) {
+    return list.map((e) => {
+      if (e.allDay) {
+        const [ys, ms, ds] = e.start.split('-').map(Number), [ye, me, de] = e.end.split('-').map(Number);
+        return { ...e, s: new Date(ys, ms - 1, ds), e: new Date(ye, me - 1, de) };
+      }
+      return { ...e, s: new Date(e.start), e: new Date(e.end) };
+    });
+  }
+  async function fetchEvents(from, to) {
+    const d = await fetchUsageUrl(`api/calendar?start=${encodeURIComponent(from.toISOString())}&end=${encodeURIComponent(to.toISOString())}`);
+    return hydrate(d.events || []);
+  }
+  const eventsOn = (list, day) => {
+    const a = startOfDay(day), b = addDays(a, 1);
+    return list.filter((ev) => ev.s < b && (ev.e > a || (+ev.e === +ev.s && ev.s >= a)));
+  };
+  function gridRange(month) {
+    const first = new Date(month.getFullYear(), month.getMonth(), 1);
+    const lead = (first.getDay() - settings.weekStart + 7) % 7;
+    const start = addDays(first, -lead);
+    const days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+    const weeks = Math.ceil((lead + days) / 7);
+    return { start, end: addDays(start, weeks * 7), weeks };
+  }
+
+  function relLabel(ev, now) {
+    if (ev.s <= now && ev.e > now) return { text: 'now', now: true };
+    const mins = Math.round((ev.s - now) / 6e4);
+    if (mins < 60) return { text: `in ${Math.max(1, mins)} min` };
+    if (dayKey(ev.s) === dayKey(now)) {
+      const h = Math.floor(mins / 60), m = mins % 60;
+      return { text: m && h < 3 ? `in ${h} h ${m} min` : `in ${Math.round(mins / 60)} h` };
+    }
+    return null;
+  }
+  const dayName = (d, now) => {
+    if (dayKey(d) === dayKey(now)) return 'Today';
+    if (dayKey(d) === dayKey(addDays(now, 1))) return 'Tomorrow';
+    return d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' });
+  };
+
+  function renderNextUp() {
+    const pill = $('next-up');
+    const list = cal.upcoming && cal.upcoming.events;
+    const now = new Date();
+    if (!settings.show.calendar || !list) { pill.hidden = true; return; }
+    const timed = list.filter((ev) => !ev.allDay && ev.e > now);
+    const next = timed[0];
+    if (!next) { pill.hidden = true; return; }
+    const rel = relLabel(next, now);
+    $('next-dot').style.background = next.color || 'var(--accent)';
+    $('next-title').textContent = next.title;
+    $('next-time').textContent = dayKey(next.s) === dayKey(now) ? timeFmt(next.s) : `${dayName(next.s, now)} ${timeFmt(next.s)}`;
+    const chip = $('next-chip');
+    chip.textContent = rel ? (rel.now ? `now · until ${timeFmt(next.e)}` : rel.text) : '';
+    chip.classList.toggle('now', !!(rel && rel.now));
+    const moreToday = timed.filter((ev) => ev !== next && dayKey(ev.s) === dayKey(now)).length;
+    $('next-more').textContent = moreToday ? `+${moreToday} more today` : '';
+    pill.href = `https://calendar.google.com/calendar/r/day/${next.s.getFullYear()}/${next.s.getMonth() + 1}/${next.s.getDate()}`;
+    pill.title = [next.title, next.location].filter(Boolean).join(' · ');
+    pill.hidden = false;
+  }
+
+  function evRow(ev, now, showDay) {
+    const past = ev.e <= now;
+    // In the list, only flag what's happening now or starting within the hour.
+    const rel = !past && !ev.allDay && (ev.s - now) < 36e5 ? relLabel(ev, now) : null;
+    let when;
+    if (ev.allDay) when = showDay ? dayName(ev.s, now) : 'All day';
+    else when = showDay && dayKey(ev.s) !== dayKey(now) ? dayName(ev.s, now) : timeFmt(ev.s);
+    const sub = [showDay && !ev.allDay && dayKey(ev.s) !== dayKey(now) ? timeFmt(ev.s) : '', ev.location].filter(Boolean).join(' · ');
+    const chip = rel ? el('span', { class: 'chip' + (rel.now ? ' now' : ''), text: rel.now ? 'now' : rel.text }) : null;
+    const bar = el('span', { class: 'cal-bar' }); bar.style.background = ev.color || 'var(--accent)';
+    return el('li', { class: 'cal-ev' + (past ? ' past' : ''), title: ev.calendar || '' }, [
+      bar,
+      el('span', { class: 'when', text: when }),
+      el('span', { class: 'what' }, [el('b', { text: ev.title }), sub ? el('span', { text: sub }) : null]),
+      chip,
+    ]);
+  }
+
+  function renderCalendar() {
+    if (!settings.show.calendar) return;
+    const now = new Date();
+    if (!cal.month) cal.month = new Date(now.getFullYear(), now.getMonth(), 1);
+    const monthKey = `${cal.month.getFullYear()}-${pad(cal.month.getMonth() + 1)}`;
+    const monthList = (cal.monthEvents.get(monthKey) || {}).events || [];
+    $('cal-title').textContent = cal.month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+
+    // Month grid
+    const grid = $('cal-grid');
+    grid.replaceChildren();
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(2023, 0, 1 + ((i + settings.weekStart) % 7)); // Jan 1 2023 was a Sunday
+      grid.append(el('span', { class: 'cal-dow', 'aria-hidden': 'true', text: d.toLocaleDateString(undefined, { weekday: 'narrow' }) }));
+    }
+    const { start, weeks } = gridRange(cal.month);
+    for (let i = 0; i < weeks * 7; i++) {
+      const d = addDays(start, i);
+      const key = dayKey(d);
+      const evs = eventsOn(monthList, d);
+      const dots = el('span', { class: 'cal-dots' });
+      for (const ev of evs.slice(0, 3)) { const dot = el('span'); dot.style.background = ev.color || 'var(--accent)'; dots.append(dot); }
+      const label = `${d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}${evs.length ? `, ${evs.length} event${evs.length === 1 ? '' : 's'}` : ''}`;
+      grid.append(el('button', {
+        type: 'button',
+        class: 'cal-day' + (d.getMonth() !== cal.month.getMonth() ? ' other' : '') + (key === dayKey(now) ? ' today' : ''),
+        'aria-label': label, 'aria-pressed': String(cal.selected === key),
+        onclick: () => { cal.selected = cal.selected === key ? null : key; renderCalendar(); },
+      }, [el('span', { class: 'num', text: String(d.getDate()) }), dots]));
+    }
+
+    // Side list: a chosen day, or what's coming up
+    const list = $('cal-list');
+    list.replaceChildren();
+    const open = $('cal-open');
+    if (cal.error) {
+      $('cal-side-title').textContent = 'Calendar';
+      list.append(el('li', { class: 'cal-empty', text: cal.error }));
+      return;
+    }
+    if (cal.selected) {
+      const [y, m, d] = cal.selected.split('-').map(Number);
+      const day = new Date(y, m - 1, d);
+      $('cal-side-title').textContent = dayKey(day) === dayKey(now) ? 'Today' : day.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+      open.href = `https://calendar.google.com/calendar/r/day/${y}/${m}/${d}`;
+      const source = (cal.monthEvents.get(`${y}-${pad(m)}`) || {}).events || (cal.upcoming || {}).events || [];
+      const evs = eventsOn(source, day);
+      if (!evs.length) list.append(el('li', { class: 'cal-empty', text: 'Nothing scheduled.' }));
+      evs.slice(0, 6).forEach((ev) => list.append(evRow(ev, now, false)));
+      if (evs.length > 6) list.append(el('li', { class: 'cal-empty', text: `+${evs.length - 6} more` }));
+    } else {
+      $('cal-side-title').textContent = 'Coming up';
+      open.href = 'https://calendar.google.com';
+      const up = ((cal.upcoming || {}).events || []).filter((ev) => ev.e > now || (ev.allDay && dayKey(ev.s) === dayKey(now)));
+      if (!cal.upcoming) list.append(el('li', { class: 'cal-empty', text: 'Loading…' }));
+      else if (!up.length) list.append(el('li', { class: 'cal-empty', text: 'Nothing in the next three weeks.' }));
+      up.slice(0, 5).forEach((ev) => list.append(evRow(ev, now, true)));
+    }
+  }
+
+  const CAL_ERRORS = {
+    not_configured: 'Add your calendar’s secret iCal address as CALENDAR_ICS on the newtab container.',
+    token: 'Add the server access token in Settings to see your calendar.',
+    upstream: "Couldn't load your calendar from Google. Will retry shortly.",
+    offline: "Can't reach the newtab server.",
+    missing: 'Calendar needs the newtab server (Docker).',
+  };
+
+  async function loadCalendar(force) {
+    if (!settings.show.calendar) { $('next-up').hidden = true; return; }
+    if (!calAvailable()) { cal.error = CAL_ERRORS.missing; renderCalendar(); return; }
+    const now = new Date();
+    if (!cal.month) cal.month = new Date(now.getFullYear(), now.getMonth(), 1);
+    try {
+      if (force || !cal.upcoming || Date.now() - cal.upcoming.at > CAL_TTL) {
+        const events = await fetchEvents(startOfDay(now), addDays(startOfDay(now), 21));
+        cal.upcoming = { at: Date.now(), events };
+      }
+      await loadMonth(cal.month, force);
+      cal.error = null;
+    } catch (err) {
+      cal.error = CAL_ERRORS[err.kind] || CAL_ERRORS.upstream;
+    }
+    renderCalendar();
+    renderNextUp();
+  }
+  async function loadMonth(month, force) {
+    const key = `${month.getFullYear()}-${pad(month.getMonth() + 1)}`;
+    const hit = cal.monthEvents.get(key);
+    if (!force && hit && Date.now() - hit.at < CAL_TTL) return;
+    const { start, end } = gridRange(month);
+    cal.monthEvents.set(key, { at: Date.now(), events: await fetchEvents(start, end) });
+  }
+  async function changeMonth(delta) {
+    cal.month = new Date(cal.month.getFullYear(), cal.month.getMonth() + delta, 1);
+    cal.selected = null;
+    renderCalendar();
+    try { await loadMonth(cal.month); cal.error = null; } catch (err) { cal.error = CAL_ERRORS[err.kind] || CAL_ERRORS.upstream; }
+    renderCalendar();
+  }
+  $('cal-prev').addEventListener('click', () => changeMonth(-1));
+  $('cal-next').addEventListener('click', () => changeMonth(1));
+
   // ---------- Settings drawer ----------
   const form = $('settings-form');
   function fillForm() {
@@ -777,17 +979,18 @@
   form.addEventListener('input', (e) => {
     const t = e.target;
     if (!t.name || t.closest('.shortcut-editor, .bang-editor')) return;
-    const before = JSON.stringify([settings.claudeToken, settings.weatherKey, settings.location, settings.units, settings.githubUser, settings.claudeUrl, settings.show]);
+    const before = JSON.stringify([settings.weekStart, settings.claudeToken, settings.weatherKey, settings.location, settings.units, settings.githubUser, settings.claudeUrl, settings.show]);
     if (t.name.startsWith('show.')) settings.show[t.name.slice(5)] = t.checked;
     else if (t.type === 'checkbox') settings[t.name] = t.checked;
     else if (t.type === 'range') settings[t.name] = Number(t.value);
     else if (t.name === 'clock24') settings.clock24 = t.value === 'true';
+    else if (t.name === 'weekStart') { settings.weekStart = Number(t.value); cal.monthEvents.clear(); }
     else settings[t.name] = t.value;
     saveSettings();
     applyLook();
     syncSettingsVisibility();
     tick();
-    const after = JSON.stringify([settings.claudeToken, settings.weatherKey, settings.location, settings.units, settings.githubUser, settings.claudeUrl, settings.show]);
+    const after = JSON.stringify([settings.weekStart, settings.claudeToken, settings.weatherKey, settings.location, settings.units, settings.githubUser, settings.claudeUrl, settings.show]);
     if (before !== after) {
       clearTimeout(refetchTimer);
       refetchTimer = setTimeout(refreshAll, 600); // wait for typing to settle
@@ -909,7 +1112,7 @@
 
   // ---------- Boot ----------
   function renderAll() { applyLook(); tick(); renderShortcuts(); }
-  function refreshAll() { loadWeather(); loadClaude(); loadGitHub(); }
+  function refreshAll() { loadWeather(); loadClaude(); loadGitHub(); loadCalendar(); }
 
   renderAll();
   renderGrid(null);
@@ -925,5 +1128,7 @@
   setInterval(loadClaude, 2 * 6e4);
   setInterval(loadWeather, 15 * 6e4);
   setInterval(loadGitHub, 15 * 6e4);
+  setInterval(() => loadCalendar(true), 5 * 6e4);
+  setInterval(() => { renderNextUp(); if (!cal.selected) renderCalendar(); }, 30 * 1000); // keep countdowns fresh
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); refreshAll(); } });
 })();

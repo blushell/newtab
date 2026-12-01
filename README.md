@@ -25,7 +25,9 @@ Then open `http://<homelab>:8080` and set it as your browser's homepage.
 | Variable | Required | What it does |
 | --- | --- | --- |
 | `CLAUDE_SESSION_KEY` | For Claude usage | Your claude.ai `sessionKey` cookie (see below). |
-| `ACCESS_TOKEN` | Recommended | If set, the page must send this token to read Claude usage. Enter the same value in **Settings → Claude usage → Access token**. |
+| `ACCESS_TOKEN` | Recommended | If set, the page must send this token to read Claude usage and your calendar. Enter the same value in **Settings → Server → Access token**. |
+| `CALENDAR_ICS` | For the calendar | Your Google Calendar's secret iCal address (see below). For several calendars, separate them with commas. |
+| `CALENDAR_COLORS` | No | Colours for those calendars, in the same order, e.g. `#7AA2F7,#2FD25A`. |
 | `PORT` | No | Port inside the container. Default `8080`. |
 | `CACHE_SECONDS` | No | How long one usage reading is reused. Default `60`. |
 | `CLAUDE_ORG_ID` | No | Skip the organisation lookup if you have several. |
@@ -39,6 +41,16 @@ Then open `http://<homelab>:8080` and set it as your browser's homepage.
 
 Treat it like a password: it's a full login to your Claude account. Keep it in `.env` or your homelab's secret store, never in the repo. When it expires or you sign out of claude.ai, the card says **Session key expired**. Copy a fresh one and restart the container.
 
+### Adding your Google Calendar
+
+1. Open [Google Calendar](https://calendar.google.com) → **Settings** (gear) → under **Settings for my calendars**, click your calendar → **Integrate calendar**.
+2. Copy the **Secret address in iCal format** (it ends in `basic.ics`).
+3. Set it as `CALENDAR_ICS` on the container and restart it. Repeat for other calendars, separated by commas.
+
+The secret address lets anyone who has it read that calendar, so keep it in `.env` like the session key. If it ever leaks, use **Reset** next to it in Google Calendar to get a new one.
+
+The page then shows your next event under the date (with a countdown) and a month card with dots on busy days and a **Coming up** list. Click a day to see its events, use ‹ › to change month, and set **Week starts on** in Settings. Repeating events, moved or skipped occurrences and time zones are all handled. The server re-reads the feed every 5 minutes; Google itself can take a few hours to update the secret address after you change an event.
+
 ### Do I need `ACCESS_TOKEN`?
 
 Your usage numbers aren't very sensitive, but anyone who can reach the server can read them. If the container is only reachable on your home network you can skip it. If you expose it through a reverse proxy or tunnel, set it, or put the whole site behind your proxy's login.
@@ -50,6 +62,7 @@ Your usage numbers aren't very sensitive, but anyone who can reach the server ca
 | Weather | [OpenWeatherMap](https://openweathermap.org) current weather + 3-hour forecast (free plan) | Free API key and a location in Settings |
 | GitHub activity | Contribution grid and streak from [github-contributions-api](https://github.com/grubersjoe/github-contributions-api); latest push from the GitHub REST API | Your username in Settings |
 | Claude usage | The newtab server, which reads claude.ai's own usage endpoints with `CLAUDE_SESSION_KEY` | Container env vars, plus the access token in Settings if you set one |
+| Calendar | Your Google Calendar's secret iCal address, read by the newtab server | `CALENDAR_ICS` on the container |
 | Shortcuts | Edited in Settings. Each can have a custom icon (an image address or an upload); blank uses the site's favicon from Google's favicon service | — |
 
 Settings (widgets on/off, logo, clock format, accent colour, search engine, weather, GitHub username, shortcuts) are saved in each browser. Use **Export** / **Import** in Settings to copy them between browsers.
@@ -108,7 +121,8 @@ Needs Node 18 or newer. Open <http://localhost:8080>.
 ```
 public/            the page: index.html, style.css, app.js, particles.js, icon.svg
   manifest.json    optional: load public/ as a Firefox/Chrome add-on instead
-server/server.js   serves public/ and /api/claude-usage
+server/server.js   serves public/, /api/claude-usage and /api/calendar
+server/calendar.js reads iCal feeds (repeats, time zones, exceptions)
 assets/logo.png    Docker / Unraid icon (logo.svg is the source)
 Dockerfile
 docker-compose.yml example for your homelab
@@ -120,5 +134,6 @@ docker-compose.yml example for your homelab
 | Path | Returns |
 | --- | --- |
 | `GET /api/claude-usage` | `{ five_hour, seven_day, seven_day_opus, fetched_at }`. `401` if the access token is wrong, `502` with `error: session_expired` / `blocked` / `upstream` if claude.ai fails, `503` if `CLAUDE_SESSION_KEY` isn't set. |
-| `GET /api/config` | `{ claude, tokenRequired }` |
+| `GET /api/calendar?start=…&end=…` | `{ events: [{ title, location, allDay, start, end, color, calendar }] }` for ISO dates at most 120 days apart. Same access token and errors as above. |
+| `GET /api/config` | `{ claude, calendar, tokenRequired }` |
 | `GET /healthz` | `{ ok: true }`, used by the Docker health check. |
