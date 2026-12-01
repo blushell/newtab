@@ -83,7 +83,7 @@ button, input, select { font: inherit; }
 @keyframes wx-bob { from { transform: translateY(-1px); } to { transform: translateY(1.5px); } }
 @keyframes wx-twinkle { 50% { opacity: .25; } }
 @keyframes wx-fog { from { transform: translateX(-2px); } to { transform: translateX(3px); } }
-@media (prefers-reduced-motion: reduce) { .weather-icon * { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { html:not(.force-motion) .weather-icon * { animation: none !important; } }
 
 .icon-btn {
   width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--border);
@@ -134,7 +134,9 @@ button, input, select { font: inherit; }
   display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 18px; overflow: hidden;
 }
 .shortcut:hover .shortcut-icon { border-color: #3A404A; }
-.shortcut-icon img { width: 26px; height: 26px; }
+.shortcut-icon img { width: 26px; height: 26px; object-fit: contain; }
+/* Custom icons are a little larger than favicons */
+.shortcut-icon.custom img { width: 36px; height: 36px; border-radius: 8px; object-fit: contain; }
 .shortcut-name { max-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Status cards */
@@ -174,7 +176,7 @@ a.card:hover { border-color: #3A404A; }
 
 /* Settings drawer */
 .settings {
-  position: fixed; top: 0; right: 0; bottom: 0; width: 360px; max-width: 100%;
+  position: fixed; top: 0; right: 0; bottom: 0; width: 400px; max-width: 100%;
   padding: 24px; background: var(--surface); border-left: 1px solid var(--border);
   overflow-y: auto; z-index: 10; box-shadow: -12px 0 40px rgba(0, 0, 0, .35);
 }
@@ -190,6 +192,8 @@ a.card:hover { border-color: #3A404A; }
 .settings input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); }
 .settings input[type=color] { width: 48px; height: 32px; padding: 0; border: 1px solid var(--border); border-radius: 6px; background: none; }
 .settings input[type=range] { width: 100%; accent-color: var(--accent); }
+.motion-note { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 10px; background: #1C2128; }
+.motion-note[hidden] { display: none; }
 .upload-row { display: flex; align-items: center; gap: 10px; }
 .upload-row .hint { margin: 0; }
 .hint { margin: -2px 0 0; font-size: 11px; line-height: 1.4; color: var(--muted); }
@@ -197,8 +201,13 @@ a.card:hover { border-color: #3A404A; }
 .settings input[type=password] { height: 38px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--white); }
 
 .shortcut-editor { display: flex; flex-direction: column; gap: 8px; }
-.shortcut-row { display: grid; grid-template-columns: 1fr 1.4fr auto auto auto; gap: 6px; align-items: center; }
-.shortcut-row input { min-width: 0; height: 34px !important; font-size: 12px; }
+.shortcut-card { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 10px; background: #1C2128; }
+.shortcut-line { display: grid; grid-template-columns: 34px 1fr 1.4fr; gap: 6px; align-items: center; }
+.shortcut-line.tools { grid-template-columns: 1fr auto auto auto auto auto; }
+.shortcut-line input { min-width: 0; height: 34px !important; font-size: 12px; }
+.shortcut-icon.mini { width: 34px; height: 34px; border-radius: 9px; font-size: 13px; }
+.shortcut-icon.mini img { width: 20px; height: 20px; }
+.shortcut-icon.mini.custom img { width: 24px; height: 24px; border-radius: 5px; }
 .mini-btn {
   width: 30px; height: 34px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg);
   color: var(--text-2); cursor: pointer; padding: 0;

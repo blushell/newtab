@@ -27,6 +27,7 @@
     particles: false,
     particleStyle: 'constellation',
     particleAmount: 1,
+    forceMotion: false,
     shortcuts: [
       { name: 'GitHub', url: 'https://github.com' },
       { name: 'Claude', url: 'https://claude.ai' },
@@ -127,11 +128,14 @@
       style: settings.particleStyle,
       amount: Number(settings.particleAmount) || 1,
       color: settings.accent,
+      force: !!settings.forceMotion,
     });
+    document.documentElement.classList.toggle('force-motion', !!settings.forceMotion);
   }
   function syncSettingsVisibility() {
     document.querySelectorAll('[data-bg]').forEach((n) => { n.hidden = !n.dataset.bg.split(' ').includes(settings.bgType); });
     document.querySelectorAll('[data-particles]').forEach((n) => { n.hidden = !settings.particles; });
+    $('motion-note').hidden = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let has = false;
     try { has = !!localStorage.getItem(UPLOAD_KEY); } catch { /* ignore */ }
     $('bg-upload-status').textContent = has ? 'Saved in this browser.' : 'No image yet.';
@@ -414,19 +418,47 @@
       return ['http:', 'https:'].includes(url.protocol) ? url : null;
     } catch { return null; }
   }
+  const faviconFor = (url) => `https://www.google.com/s2/favicons?domain=${encodeURIComponent(url.hostname)}&sz=64`;
+  // A custom icon may be a web address or an uploaded image (stored as a data: URL).
+  function customIcon(s) {
+    const v = (s.icon || '').trim();
+    if (!v) return '';
+    if (/^data:image\/(png|jpeg|gif|webp|svg\+xml);/i.test(v)) return v;
+    const u = safeUrl(v);
+    return u ? u.href : '';
+  }
+  // Fills `box` with the shortcut's icon: custom icon → site favicon → first letter.
+  function fillIcon(box, s, url) {
+    const letter = (s.name || (url ? url.hostname : '?')).trim().charAt(0).toUpperCase() || '?';
+    const sources = [customIcon(s), url ? faviconFor(url) : ''].filter(Boolean);
+    const img = el('img', { alt: '' });
+    let n = 0;
+    const next = () => { if (n < sources.length) img.src = sources[n++]; else box.replaceChildren(letter); };
+    img.addEventListener('error', next);
+    box.replaceChildren(img);
+    box.classList.toggle('custom', !!customIcon(s));
+    next();
+  }
   function renderShortcuts() {
     const nav = $('shortcuts');
     nav.replaceChildren();
     for (const s of settings.shortcuts) {
       const url = safeUrl(s.url);
       if (!url) continue;
-      const letter = (s.name || url.hostname).trim().charAt(0).toUpperCase();
       const icon = el('span', { class: 'shortcut-icon' });
-      const img = el('img', { alt: '', src: `https://www.google.com/s2/favicons?domain=${encodeURIComponent(url.hostname)}&sz=64` });
-      img.addEventListener('error', () => { icon.replaceChildren(letter); });
-      icon.append(img);
+      fillIcon(icon, s, url);
       nav.append(el('a', { class: 'shortcut', href: url.href, title: url.hostname }, [icon, el('span', { class: 'shortcut-name', text: s.name || url.hostname })]));
     }
+  }
+
+  // Shrink an uploaded icon to 128px so it's small enough to keep in settings.
+  async function iconFromFile(file) {
+    const bmp = await createImageBitmap(file);
+    const size = 128, scale = Math.min(1, size / Math.max(bmp.width, bmp.height));
+    const cv = document.createElement('canvas');
+    cv.width = Math.max(1, Math.round(bmp.width * scale)); cv.height = Math.max(1, Math.round(bmp.height * scale));
+    cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+    return cv.toDataURL('image/png');
   }
 
   // ---------- Weather (OpenWeatherMap) ----------
@@ -766,20 +798,59 @@
     const box = $('shortcut-editor');
     box.replaceChildren();
     settings.shortcuts.forEach((s, i) => {
-      const update = (field) => (e) => { settings.shortcuts[i][field] = e.target.value; saveSettings(); renderShortcuts(); };
+      const save = () => { saveSettings(); renderShortcuts(); };
       const move = (dir) => () => {
         const j = i + dir;
         if (j < 0 || j >= settings.shortcuts.length) return;
         [settings.shortcuts[i], settings.shortcuts[j]] = [settings.shortcuts[j], settings.shortcuts[i]];
         saveSettings(); renderShortcuts(); renderShortcutEditor();
       };
-      box.append(el('div', { class: 'shortcut-row' }, [
-        el('input', { type: 'text', value: s.name, placeholder: 'Name', 'aria-label': `Shortcut ${i + 1} name`, oninput: update('name') }),
-        el('input', { type: 'url', value: s.url, placeholder: 'https://…', 'aria-label': `Shortcut ${i + 1} address`, oninput: update('url') }),
-        el('button', { type: 'button', class: 'mini-btn', 'aria-label': 'Move up', text: '↑', onclick: move(-1) }),
-        el('button', { type: 'button', class: 'mini-btn', 'aria-label': 'Move down', text: '↓', onclick: move(1) }),
-        el('button', { type: 'button', class: 'mini-btn', 'aria-label': `Remove ${s.name || 'shortcut'}`, text: '✕',
-          onclick: () => { settings.shortcuts.splice(i, 1); saveSettings(); renderShortcuts(); renderShortcutEditor(); } })
+      const preview = el('span', { class: 'shortcut-icon mini', 'aria-hidden': 'true' });
+      const refreshPreview = () => fillIcon(preview, s, safeUrl(s.url));
+      refreshPreview();
+
+      const uploaded = /^data:/i.test(s.icon || '');
+      const iconInput = el('input', {
+        type: 'url', value: uploaded ? '' : (s.icon || ''),
+        placeholder: uploaded ? 'Uploaded icon' : 'Icon address (optional)',
+        'aria-label': `Shortcut ${i + 1} icon address`,
+        oninput: (e) => { s.icon = e.target.value; save(); refreshPreview(); resetBtn.hidden = !s.icon; },
+      });
+      const resetBtn = el('button', {
+        type: 'button', class: 'mini-btn', text: '↺', title: 'Use the site icon again',
+        'aria-label': `Use the site icon for ${s.name || 'this shortcut'}`,
+        onclick: () => { s.icon = ''; save(); renderShortcutEditor(); },
+      });
+      resetBtn.hidden = !s.icon;
+      const uploadBtn = el('button', {
+        type: 'button', class: 'mini-btn', text: '⤒', title: 'Upload an icon',
+        'aria-label': `Upload an icon for ${s.name || 'this shortcut'}`,
+        onclick: () => {
+          const f = el('input', { type: 'file', accept: 'image/*' });
+          f.addEventListener('change', async () => {
+            if (!f.files[0]) return;
+            try { s.icon = await iconFromFile(f.files[0]); save(); renderShortcutEditor(); }
+            catch { iconInput.value = ''; iconInput.placeholder = "Couldn't read that image"; }
+          });
+          f.click();
+        },
+      });
+
+      box.append(el('div', { class: 'shortcut-card' }, [
+        el('div', { class: 'shortcut-line' }, [
+          preview,
+          el('input', { type: 'text', value: s.name, placeholder: 'Name', 'aria-label': `Shortcut ${i + 1} name`,
+            oninput: (e) => { s.name = e.target.value; save(); refreshPreview(); } }),
+          el('input', { type: 'url', value: s.url, placeholder: 'https://…', 'aria-label': `Shortcut ${i + 1} address`,
+            oninput: (e) => { s.url = e.target.value; save(); refreshPreview(); } }),
+        ]),
+        el('div', { class: 'shortcut-line tools' }, [
+          iconInput, uploadBtn, resetBtn,
+          el('button', { type: 'button', class: 'mini-btn', 'aria-label': 'Move up', text: '↑', onclick: move(-1) }),
+          el('button', { type: 'button', class: 'mini-btn', 'aria-label': 'Move down', text: '↓', onclick: move(1) }),
+          el('button', { type: 'button', class: 'mini-btn', 'aria-label': `Remove ${s.name || 'shortcut'}`, text: '✕',
+            onclick: () => { settings.shortcuts.splice(i, 1); saveSettings(); renderShortcuts(); renderShortcutEditor(); } }),
+        ]),
       ]));
     });
   }
@@ -806,10 +877,10 @@
   $('bang-show').addEventListener('click', () => { toggleSettings(false); showBangs(); });
 
   $('shortcut-add').addEventListener('click', () => {
-    settings.shortcuts.push({ name: '', url: '' });
+    settings.shortcuts.push({ name: '', url: '', icon: '' });
     saveSettings(); renderShortcutEditor();
-    const rows = $('shortcut-editor').querySelectorAll('.shortcut-row input');
-    if (rows.length) rows[rows.length - 2].focus();
+    const cards = $('shortcut-editor').querySelectorAll('.shortcut-card');
+    if (cards.length) cards[cards.length - 1].querySelector('input').focus();
   });
 
   $('settings-export').addEventListener('click', () => {

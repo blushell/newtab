@@ -56,6 +56,12 @@ Settings (widgets on/off, logo, clock format, accent colour, search engine, weat
 
 Press `/` anywhere to jump to the search box.
 
+### Background and particles
+
+In **Settings → Background** choose the default dark background, a colour, an image from a web address, or an image uploaded from your computer. Uploaded images are shrunk to fit and saved in that browser only (they aren't included in Export). Use **Darken image** and **Blur image** to keep the text readable.
+
+In **Settings → Particles** turn on an animated background: **Constellation** (dots in your accent colour that link up and reach toward the mouse), **Starfield** (twinkling stars with the odd shooting star), **Snow** or **Fireflies**, with an amount slider. Particles pause when the tab is hidden and stay still if your system asks for reduced motion.
+
 ### Bangs
 
 Search with a bang to jump straight to a site, like DuckDuckGo:
@@ -100,7 +106,7 @@ Needs Node 18 or newer. Open <http://localhost:8080>.
 ## Files
 
 ```
-public/            the page: index.html, style.css, app.js, icon.svg
+public/            the page: index.html, style.css, app.js, particles.js, icon.svg
   manifest.json    optional: load public/ as a Firefox/Chrome add-on instead
 server/server.js   serves public/ and /api/claude-usage
 assets/logo.png    Docker / Unraid icon (logo.svg is the source)

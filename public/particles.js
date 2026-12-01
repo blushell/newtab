@@ -6,7 +6,7 @@
   const ctx = canvas.getContext('2d');
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-  let opts = { enabled: false, style: 'constellation', amount: 1, color: '#7AA2F7' };
+  let opts = { enabled: false, style: 'constellation', amount: 1, color: '#7AA2F7', force: false };
   let parts = [];
   let w = 0, h = 0, dpr = 1;
   let raf = 0, last = 0;
@@ -134,6 +134,7 @@
 
   // ---------- Engine ----------
   const style = () => STYLES[opts.style] || STYLES.constellation;
+  const stillOnly = () => reduceMotion.matches && !opts.force; // system asks for less motion, and the user hasn't overridden it
 
   function resize() {
     dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -169,7 +170,7 @@
     if (!opts.enabled) { ctx.clearRect(0, 0, w, h); canvas.hidden = true; return; }
     canvas.hidden = false;
     resize(); populate();
-    if (reduceMotion.matches) {
+    if (stillOnly()) {
       // Draw a single still frame instead of animating.
       ctx.clearRect(0, 0, w, h); style().draw(performance.now(), 0);
       return;
@@ -179,7 +180,7 @@
 
   window.addEventListener('resize', () => { if (opts.enabled) { resize(); populate(); if (!raf) start(); } });
   document.addEventListener('visibilitychange', () => {
-    if (!opts.enabled || reduceMotion.matches) return;
+    if (!opts.enabled || stillOnly()) return;
     if (document.hidden) stop(); else if (!raf) raf = requestAnimationFrame(frame);
   });
   window.addEventListener('pointermove', (e) => { mouse.x = e.clientX; mouse.y = e.clientY; }, { passive: true });
@@ -188,7 +189,7 @@
 
   window.NewtabParticles = {
     set(next) {
-      const changed = next.style !== opts.style || next.amount !== opts.amount || next.enabled !== opts.enabled;
+      const changed = next.style !== opts.style || next.amount !== opts.amount || next.enabled !== opts.enabled || next.force !== opts.force;
       opts = { ...opts, ...next };
       rgb = hexToRgb(opts.color);
       if (changed) start();
