@@ -30,6 +30,14 @@ button, input, select { font: inherit; }
 
 .page { min-height: 100vh; display: flex; flex-direction: column; }
 
+/* Background layers: image/colour, then particles, then the page */
+.bg {
+  position: fixed; inset: 0; z-index: -2; background-color: var(--bg);
+  background-position: center; background-size: cover; background-repeat: no-repeat;
+}
+.bg::after { content: ""; position: absolute; inset: 0; background: rgba(0, 0, 0, var(--bg-dim, 0)); }
+.particles { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+
 /* Top bar */
 .topbar {
   display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
@@ -82,7 +90,6 @@ button, input, select { font: inherit; }
   background: var(--surface); color: var(--text); cursor: pointer;
   display: flex; align-items: center; justify-content: center;
 }
-.topbar .icon-btn { width: 60px; height: 60px; border-radius: 16px; }
 .icon-btn:hover, .icon-btn[aria-expanded="true"] { background: #23282F; }
 
 /* Centre column */
@@ -139,7 +146,7 @@ a.card:hover { border-color: #3A404A; }
   flex: none; width: 46px; height: 46px; border-radius: 12px; background: var(--claude);
   display: flex; align-items: center; justify-content: center;
 }
-.claude-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.claude-body { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 14px; }
 .meter { display: flex; flex-direction: column; gap: 7px; }
 .bar { height: 9px; border-radius: 5px; background: var(--track); overflow: hidden; }
 .bar > div { height: 100%; width: 0; border-radius: 5px; background: var(--green); transition: width .4s ease; }
@@ -174,6 +181,9 @@ a.card:hover { border-color: #3A404A; }
 }
 .settings input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); }
 .settings input[type=color] { width: 48px; height: 32px; padding: 0; border: 1px solid var(--border); border-radius: 6px; background: none; }
+.settings input[type=range] { width: 100%; accent-color: var(--accent); }
+.upload-row { display: flex; align-items: center; gap: 10px; }
+.upload-row .hint { margin: 0; }
 .hint { margin: -2px 0 0; font-size: 11px; line-height: 1.4; color: var(--muted); }
 .hint a { color: var(--accent); text-decoration: underline; }
 .settings input[type=password] { height: 38px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--white); }

@@ -19,6 +19,14 @@
     claudeUrl: '',
     claudeToken: '',
     bangs: [],
+    bgType: 'default',
+    bgColor: '#0F1115',
+    bgImage: '',
+    bgDim: 35,
+    bgBlur: 0,
+    particles: false,
+    particleStyle: 'constellation',
+    particleAmount: 1,
     shortcuts: [
       { name: 'GitHub', url: 'https://github.com' },
       { name: 'Claude', url: 'https://claude.ai' },
@@ -90,6 +98,71 @@
   const pad = (n) => String(n).padStart(2, '0');
   const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
+  // ---------- Background & particles ----------
+  const UPLOAD_KEY = 'newtab.bgUpload';
+  function bgImageUrl() {
+    if (settings.bgType === 'upload') {
+      try { return localStorage.getItem(UPLOAD_KEY) || ''; } catch { return ''; }
+    }
+    if (settings.bgType === 'url' && settings.bgImage.trim()) {
+      const u = safeUrl(settings.bgImage.trim());
+      return u ? u.href : '';
+    }
+    return '';
+  }
+  function applyBackground() {
+    const bg = $('bg');
+    const img = bgImageUrl();
+    bg.style.backgroundColor = settings.bgType === 'color' ? settings.bgColor : '';
+    bg.style.backgroundImage = img ? `url(${JSON.stringify(img)})` : 'none';
+    bg.style.setProperty('--bg-dim', img ? String(settings.bgDim / 100) : '0');
+    const blur = img ? Number(settings.bgBlur) || 0 : 0;
+    bg.style.filter = blur ? `blur(${blur}px)` : '';
+    bg.style.transform = blur ? 'scale(1.06)' : ''; // hide the soft edges blur leaves
+  }
+  function applyParticles() {
+    if (!window.NewtabParticles) return;
+    window.NewtabParticles.set({
+      enabled: !!settings.particles,
+      style: settings.particleStyle,
+      amount: Number(settings.particleAmount) || 1,
+      color: settings.accent,
+    });
+  }
+  function syncSettingsVisibility() {
+    document.querySelectorAll('[data-bg]').forEach((n) => { n.hidden = !n.dataset.bg.split(' ').includes(settings.bgType); });
+    document.querySelectorAll('[data-particles]').forEach((n) => { n.hidden = !settings.particles; });
+    let has = false;
+    try { has = !!localStorage.getItem(UPLOAD_KEY); } catch { /* ignore */ }
+    $('bg-upload-status').textContent = has ? 'Saved in this browser.' : 'No image yet.';
+    $('bg-upload').textContent = has ? 'Replace image…' : 'Choose image…';
+  }
+
+  // Shrink big photos so they fit in browser storage (about 5 MB).
+  async function storeUpload(file) {
+    const status = $('bg-upload-status');
+    status.textContent = 'Saving…';
+    try {
+      const bmp = await createImageBitmap(file);
+      const scale = Math.min(1, 2560 / Math.max(bmp.width, bmp.height));
+      const cv = document.createElement('canvas');
+      cv.width = Math.round(bmp.width * scale); cv.height = Math.round(bmp.height * scale);
+      cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+      let data = cv.toDataURL('image/jpeg', 0.85);
+      if (data.length > 4.5e6) data = cv.toDataURL('image/jpeg', 0.7);
+      localStorage.setItem(UPLOAD_KEY, data);
+      settings.bgType = 'upload';
+      saveSettings(); fillForm(); applyBackground();
+    } catch (err) {
+      status.textContent = err && err.name === 'QuotaExceededError' ? 'Too big to save. Try a smaller image.' : "Couldn't read that image.";
+    }
+  }
+  $('bg-upload').addEventListener('click', () => {
+    const input = el('input', { type: 'file', accept: 'image/*' });
+    input.addEventListener('change', () => { if (input.files[0]) storeUpload(input.files[0]); });
+    input.click();
+  });
+
   // ---------- Apply settings to the page ----------
   function applyLook() {
     document.documentElement.style.setProperty('--accent', settings.accent);
@@ -101,6 +174,8 @@
     else { img.removeAttribute('src'); img.hidden = true; $('logo-mark').hidden = false; }
     document.querySelectorAll('[data-widget]').forEach((n) => { n.hidden = !settings.show[n.dataset.widget]; });
     document.querySelector('.status').hidden = !settings.show.claude && !settings.show.github;
+    applyBackground();
+    applyParticles();
     const engine = ENGINES[settings.engine] || ENGINES.google;
     $('q').placeholder = `Search ${engine.name}, type a URL, or !bang`;
   }
@@ -374,6 +449,7 @@
     if (id === 801 || id === 802) return isDay ? 'partly' : 'cloud';
     return 'cloud';
   }
+  const fmtTemp = (n) => String(Math.round(n)).replace('-', '\u2212') + '°'; // real minus sign
   const capitalise = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : '');
   const OWM = 'https://api.openweathermap.org';
   function getBrowserPosition() {
@@ -431,10 +507,10 @@
       for (const f of (forecast && forecast.list) || []) if (localDay(f.dt) === today) temps.push(f.main.temp_max, f.main.temp_min);
       const text = capitalise(cond.description || cond.main || '');
       setWxIcon(iconFor(cond.id, isDay));
-      $('weather-temp').textContent = Math.round(now.main.temp) + '°';
+      $('weather-temp').textContent = fmtTemp(now.main.temp);
       $('weather-desc').textContent = text;
-      $('weather-hilo').textContent = `↑ ${Math.round(Math.max(...temps))}°  ↓ ${Math.round(Math.min(...temps))}°`;
-      $('weather').title = `${text}${name ? ' in ' + name : ''} · feels like ${Math.round(now.main.feels_like)}°`;
+      $('weather-hilo').textContent = `↑ ${fmtTemp(Math.max(...temps))}  ↓ ${fmtTemp(Math.min(...temps))}`;
+      $('weather').title = `${text}${name ? ' in ' + name : ''} · feels like ${fmtTemp(now.main.feels_like)}`;
     } catch (err) {
       if (err.kind === 'place') return fail('Place not found', 'check Settings');
       if (/^401/.test(err.message)) return fail('API key not working', 'new keys can take ~2h');
@@ -636,11 +712,13 @@
     for (const input of form.elements) {
       if (!input.name) continue;
       if (input.name.startsWith('show.')) input.checked = !!settings.show[input.name.slice(5)];
+      else if (input.type === 'checkbox') input.checked = !!settings[input.name];
       else if (input.name === 'clock24') input.value = String(settings.clock24);
       else if (input.name in settings) input.value = settings[input.name];
     }
     renderShortcutEditor();
     renderBangEditor();
+    syncSettingsVisibility();
     const src = claudeSource();
     $('claude-mode-hint').textContent =
       src === 'extension' ? 'Running as a browser add-on: usage is read from claude.ai with the account you are signed in to.'
@@ -667,10 +745,13 @@
     if (!t.name || t.closest('.shortcut-editor, .bang-editor')) return;
     const before = JSON.stringify([settings.claudeToken, settings.weatherKey, settings.location, settings.units, settings.githubUser, settings.claudeUrl, settings.show]);
     if (t.name.startsWith('show.')) settings.show[t.name.slice(5)] = t.checked;
+    else if (t.type === 'checkbox') settings[t.name] = t.checked;
+    else if (t.type === 'range') settings[t.name] = Number(t.value);
     else if (t.name === 'clock24') settings.clock24 = t.value === 'true';
     else settings[t.name] = t.value;
     saveSettings();
     applyLook();
+    syncSettingsVisibility();
     tick();
     const after = JSON.stringify([settings.claudeToken, settings.weatherKey, settings.location, settings.units, settings.githubUser, settings.claudeUrl, settings.show]);
     if (before !== after) {

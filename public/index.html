@@ -11,6 +11,8 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <div class="bg" id="bg" aria-hidden="true"></div>
+  <canvas class="particles" id="particles" aria-hidden="true" hidden></canvas>
   <div class="page">
     <header class="topbar">
       <a class="logo" id="logo" href="./" aria-label="Home">
@@ -58,7 +60,7 @@
             <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v6M12 15v6M3 12h6M15 12h6M5.6 5.6l4.2 4.2M14.2 14.2l4.2 4.2M18.4 5.6l-4.2 4.2M9.8 14.2l-4.2 4.2"/></svg>
           </span>
           <div class="claude-body">
-            <h2>Claude usage</h2>
+            <h2 class="sr-only">Claude usage</h2>
             <div class="meter">
               <div class="row"><span id="claude-session-label">Session</span><b id="claude-session-pct">–</b></div>
               <div class="bar"><div id="claude-session-bar"></div></div>
@@ -125,6 +127,41 @@
       </fieldset>
 
       <fieldset>
+        <legend>Background</legend>
+        <label>Background
+          <select name="bgType">
+            <option value="default">Default</option>
+            <option value="color">Colour</option>
+            <option value="url">Image from a web address</option>
+            <option value="upload">Uploaded image</option>
+          </select>
+        </label>
+        <label data-bg="color">Colour <input name="bgColor" type="color"></label>
+        <label data-bg="url">Image address <input name="bgImage" type="url" placeholder="https://…/wallpaper.jpg"></label>
+        <div data-bg="upload" class="upload-row">
+          <button type="button" class="ghost-btn" id="bg-upload">Choose image…</button>
+          <span class="hint" id="bg-upload-status"></span>
+        </div>
+        <label data-bg="url upload">Darken image <input name="bgDim" type="range" min="0" max="85" step="5"></label>
+        <label data-bg="url upload">Blur image <input name="bgBlur" type="range" min="0" max="20" step="1"></label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Particles</legend>
+        <label class="toggle">Show particles <input type="checkbox" name="particles"></label>
+        <label data-particles>Style
+          <select name="particleStyle">
+            <option value="constellation">Constellation</option>
+            <option value="stars">Starfield</option>
+            <option value="snow">Snow</option>
+            <option value="fireflies">Fireflies</option>
+          </select>
+        </label>
+        <label data-particles>Amount <input name="particleAmount" type="range" min="0.3" max="2" step="0.1"></label>
+        <p class="hint" data-particles>Constellation uses your accent colour and reaches toward the mouse. Particles pause when the tab is hidden.</p>
+      </fieldset>
+
+      <fieldset>
         <legend>Weather</legend>
         <label>OpenWeatherMap API key <input name="weatherKey" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your key"></label>
         <p class="hint">Free key from <a href="https://home.openweathermap.org/api_keys" target="_blank" rel="noopener">openweathermap.org</a>. It's saved in this browser only, never in the repo. New keys can take up to 2 hours to start working.</p>
@@ -179,6 +216,7 @@
   <template id="wx-storm"><svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true"><path class="wx-flash" d="M25 30l-5 9h5l-3 7 9-11h-5l3-5z" fill="#F2C14E"/><g transform="translate(0 -6)"><g class="wx-drift"><path d="M14 37h21a8.5 8.5 0 0 0 1.2-16.9A11.5 11.5 0 0 0 14.1 18.4 9.3 9.3 0 0 0 14 37z" fill="#C9D1D9"/></g></g></svg></template>
   <template id="wx-moon"><svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true"><g class="wx-bob"><path d="M33 31.5A14 14 0 1 1 21.5 11a11 11 0 0 0 11.5 20.5z" fill="#E6E8EB"/><circle class="wx-twinkle" cx="36" cy="12" r="1.6" fill="#E6E8EB"/><circle class="wx-twinkle" style="animation-delay:.9s" cx="40" cy="20" r="1.1" fill="#E6E8EB"/></g></svg></template>
   <template id="wx-fog"><svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true"><g stroke="#C9D1D9" stroke-width="3" stroke-linecap="round"><path class="wx-fog" d="M8 18h26"/><path class="wx-fog" style="animation-delay:.6s" d="M14 25h28"/><path class="wx-fog" style="animation-delay:1.2s" d="M8 32h24"/></g></svg></template>
+  <script src="particles.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

@@ -56,6 +56,17 @@ Settings (widgets on/off, logo, clock format, accent colour, search engine, weat
 
 Press `/` anywhere to jump to the search box.
 
+### Bangs
+
+Search with a bang to jump straight to a site, like DuckDuckGo:
+
+- `!yt lofi` searches YouTube; `lofi !yt` works too.
+- A bang on its own, like `!gh`, opens the site.
+- Type `!` to see matching bangs as you type (`↑` `↓` to choose, `Tab` or `Enter` to fill it in).
+- Type `!bangs` to see the full list; add words after it to filter, e.g. `!bangs docker`.
+- Any bang that isn't in the list goes to DuckDuckGo, which knows over 13,000 of them.
+- Add your own in **Settings → Bangs** (use `%s` where the search terms go). Yours override the built-in ones with the same name.
+
 ### Weather (OpenWeatherMap)
 
 1. Sign up at [openweathermap.org](https://home.openweathermap.org/users/sign_up) and copy your key from **API keys**. The free plan is enough.
