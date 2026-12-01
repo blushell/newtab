@@ -699,10 +699,12 @@
       $('gh-today').textContent = "Couldn't load contributions";
     }
     try {
-      const events = await cachedJSON('gh-events', `https://api.github.com/users/${encodeURIComponent(user)}/events/public?per_page=30`, 10 * 6e4,
+      // Most recently pushed public repo. Unlike the events feed, this updates immediately.
+      const repos = await cachedJSON('gh-repos', `https://api.github.com/users/${encodeURIComponent(user)}/repos?sort=pushed&direction=desc&per_page=1`, 5 * 6e4,
         { headers: { Accept: 'application/vnd.github+json' } });
-      const ev = events.find((e) => e.type === 'PushEvent') || events[0];
-      $('gh-last').textContent = ev ? `${ev.repo.name.split('/').pop()} · ${relTime(new Date(ev.created_at))}` : '';
+      const repo = Array.isArray(repos) && repos[0];
+      $('gh-last').textContent = repo ? `${repo.name} · ${relTime(new Date(repo.pushed_at))}` : '';
+      if (repo) $('gh-last').title = `Last push: ${repo.full_name}`;
     } catch { $('gh-last').textContent = ''; }
   }
 

@@ -92,7 +92,7 @@ button, input, select { font: inherit; }
 }
 /* Settings gear: small, pinned to the very top-right corner */
 #settings-btn {
-  position: fixed; top: 12px; right: 12px; z-index: 5;
+  position: fixed; top: 24px; right: 16px; z-index: 5; /* top lines up with the weather box */
   width: 34px; height: 34px; border-radius: 10px;
   background: rgba(22, 26, 32, .6); color: var(--muted);
 }
@@ -243,6 +243,7 @@ a.card:hover { border-color: #3A404A; }
 
 @media (max-width: 640px) {
   .topbar { padding: 16px 56px 16px 20px; }
+  #settings-btn { top: 16px; right: 12px; }
   .center { padding-top: 24px; }
   .time { font-size: 88px; }
   .weather-text { display: none; }
