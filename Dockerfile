@@ -1,6 +1,12 @@
 # newtab — a calm new tab page with Claude usage, served by a tiny Node server.
 FROM node:22-alpine
 
+LABEL org.opencontainers.image.title="newtab" \
+      org.opencontainers.image.description="A calm new tab page with weather, Claude usage and GitHub activity" \
+      org.opencontainers.image.source="https://github.com/blushell/newtab" \
+      net.unraid.docker.icon="https://raw.githubusercontent.com/blushell/newtab/main/assets/logo.png" \
+      net.unraid.docker.webui="http://[IP]:[PORT:8080]/"
+
 ENV NODE_ENV=production \
     PORT=8080
 WORKDIR /app

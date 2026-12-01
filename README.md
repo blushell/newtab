@@ -50,7 +50,7 @@ Your usage numbers aren't very sensitive, but anyone who can reach the server ca
 | Weather | [OpenWeatherMap](https://openweathermap.org) current weather + 3-hour forecast (free plan) | Free API key and a location in Settings |
 | GitHub activity | Contribution grid and streak from [github-contributions-api](https://github.com/grubersjoe/github-contributions-api); latest push from the GitHub REST API | Your username in Settings |
 | Claude usage | The newtab server, which reads claude.ai's own usage endpoints with `CLAUDE_SESSION_KEY` | Container env vars, plus the access token in Settings if you set one |
-| Shortcuts | Edited in Settings; icons from Google's favicon service | — |
+| Shortcuts | Edited in Settings. Each can have a custom icon (an image address or an upload); blank uses the site's favicon from Google's favicon service | — |
 
 Settings (widgets on/off, logo, clock format, accent colour, search engine, weather, GitHub username, shortcuts) are saved in each browser. Use **Export** / **Import** in Settings to copy them between browsers.
 
