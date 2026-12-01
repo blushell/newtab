@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>New Tab</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@300;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <symbol id="wx-sun" viewBox="0 0 24 24" fill="none" stroke="#F2C14E" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+      <symbol id="wx-moon" viewBox="0 0 24 24" fill="none" stroke="#C9D1D9" stroke-width="2"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
+      <symbol id="wx-partly" viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M8 3v1.5M3.5 8H5M4.8 4.8l1 1M12.2 4.8l-1 1" stroke="#F2C14E"/><circle cx="8.5" cy="8.5" r="3" stroke="#F2C14E"/><path d="M8 20h9a4 4 0 0 0 0-8 5.5 5.5 0 0 0-10.4 2A3 3 0 0 0 8 20z" stroke="#C9D1D9" fill="#0F1115"/></symbol>
+      <symbol id="wx-cloud" viewBox="0 0 24 24" fill="none" stroke="#C9D1D9" stroke-width="2"><path d="M7 19h10a4.5 4.5 0 0 0 0-9 6 6 0 0 0-11.4 2.3A3.5 3.5 0 0 0 7 19z"/></symbol>
+      <symbol id="wx-fog" viewBox="0 0 24 24" fill="none" stroke="#C9D1D9" stroke-width="2" stroke-linecap="round"><path d="M4 9h16M3 13h18M5 17h14"/></symbol>
+      <symbol id="wx-rain" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M7 15h10a4 4 0 0 0 0-8 5.5 5.5 0 0 0-10.5 2A3 3 0 0 0 7 15z" stroke="#C9D1D9"/><path d="M8 18l-1 3M12 18l-1 3M16 18l-1 3" stroke="#7AA2F7"/></symbol>
+      <symbol id="wx-snow" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M7 14h10a4 4 0 0 0 0-8 5.5 5.5 0 0 0-10.5 2A3 3 0 0 0 7 14z" stroke="#C9D1D9"/><path d="M8 18h.01M12 20h.01M16 18h.01M10 22h.01M14 22h.01" stroke="#E6E8EB" stroke-width="2.6"/></symbol>
+      <symbol id="wx-storm" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 14h10a4 4 0 0 0 0-8 5.5 5.5 0 0 0-10.5 2A3 3 0 0 0 7 14z" stroke="#C9D1D9"/><path d="M12 15l-2 4h4l-2 4" stroke="#F2C14E"/></symbol>
+  </svg>
+  <div class="page">
+    <header class="topbar">
+      <a class="logo" id="logo" href="./" aria-label="Home">
+        <span class="logo-mark" id="logo-mark" aria-hidden="true">
+          <svg width="32" height="32" viewBox="0 0 32 32"><rect x="2" y="2" width="28" height="28" rx="8" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="16" cy="16" r="5" fill="currentColor"/></svg>
+        </span>
+        <img class="logo-img" id="logo-img" alt="" hidden>
+        <span class="logo-text" id="logo-text">newtab</span>
+      </a>
+      <div class="topbar-right">
+        <div class="pill weather" id="weather" data-widget="weather" title="Weather">
+          <svg class="weather-icon" id="weather-icon" width="20" height="20" aria-hidden="true"><use id="weather-icon-use" href="#wx-cloud"></use></svg>
+          <span class="weather-temp" id="weather-temp">--°</span>
+          <span class="divider" aria-hidden="true"></span>
+          <span class="weather-text">
+            <span id="weather-desc">Loading…</span>
+            <span class="muted" id="weather-hilo"></span>
+          </span>
+        </div>
+        <button type="button" class="icon-btn" id="settings-btn" aria-label="Open settings" aria-expanded="false" aria-controls="settings">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="center">
+      <div class="clock" data-widget="clock">
+        <div class="time" id="time">--:--</div>
+        <div class="date" id="date"></div>
+      </div>
+
+      <form class="search" id="search-form" data-widget="search" role="search">
+        <label for="q" class="sr-only">Search the web</label>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+        <input id="q" name="q" type="text" autocomplete="off" spellcheck="false" placeholder="Search or type a URL">
+      </form>
+
+      <nav class="shortcuts" id="shortcuts" data-widget="shortcuts" aria-label="Shortcuts"></nav>
+
+      <section class="status" aria-label="Status">
+        <a class="card claude" id="claude" data-widget="claude" href="https://claude.ai/settings/usage" target="_blank" rel="noopener">
+          <span class="claude-tile" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v6M12 15v6M3 12h6M15 12h6M5.6 5.6l4.2 4.2M14.2 14.2l4.2 4.2M18.4 5.6l-4.2 4.2M9.8 14.2l-4.2 4.2"/></svg>
+          </span>
+          <div class="claude-body">
+            <h2>Claude usage</h2>
+            <div class="row"><span id="claude-session-label">Session</span><b id="claude-session-pct">–</b></div>
+            <div class="bar"><div id="claude-session-bar"></div></div>
+            <div class="row"><span id="claude-week-label">Week</span><b id="claude-week-pct">–</b></div>
+            <div class="bar"><div id="claude-week-bar"></div></div>
+          </div>
+        </a>
+
+        <a class="card github" id="github" data-widget="github" target="_blank" rel="noopener">
+          <div class="row head">
+            <h2>GitHub activity</h2>
+            <span class="streak" id="gh-streak-wrap">
+              <svg width="12" height="14" viewBox="0 0 24 28" aria-hidden="true"><path d="M12 1c1 5 7 8 7 15a7 7 0 0 1-14 0c0-4 2-6 3-8 0 3 2 4 3 4 0-4-1-7 1-11z" fill="#F28B50"/><path d="M12 14c.5 2.5 3 3.5 3 6.5a3 3 0 0 1-6 0c0-2 1.5-3 3-6.5z" fill="#FFD27A"/></svg>
+              <span id="gh-streak">–</span>
+            </span>
+          </div>
+          <div class="gh-grid" id="gh-grid" role="img" aria-label="GitHub contributions"></div>
+          <div class="row foot"><span id="gh-today"></span><span id="gh-last"></span></div>
+        </a>
+      </section>
+    </main>
+  </div>
+
+  <aside class="settings" id="settings" aria-label="Settings" hidden>
+    <div class="settings-head">
+      <h2>Settings</h2>
+      <button type="button" class="icon-btn" id="settings-close" aria-label="Close settings">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+
+    <form id="settings-form">
+      <fieldset>
+        <legend>Widgets</legend>
+        <label class="toggle">Logo <input type="checkbox" name="show.logo"></label>
+        <label class="toggle">Weather <input type="checkbox" name="show.weather"></label>
+        <label class="toggle">Clock <input type="checkbox" name="show.clock"></label>
+        <label class="toggle">Search bar <input type="checkbox" name="show.search"></label>
+        <label class="toggle">Shortcuts <input type="checkbox" name="show.shortcuts"></label>
+        <label class="toggle">Claude usage <input type="checkbox" name="show.claude"></label>
+        <label class="toggle">GitHub activity <input type="checkbox" name="show.github"></label>
+      </fieldset>
+
+      <fieldset>
+        <legend>General</legend>
+        <label>Logo text <input name="logoText" type="text"></label>
+        <label>Logo image URL <input name="logoImage" type="url" placeholder="Optional"></label>
+        <label>Clock format
+          <select name="clock24"><option value="true">24-hour</option><option value="false">12-hour</option></select>
+        </label>
+        <label>Accent colour <input name="accent" type="color"></label>
+        <label>Search engine
+          <select name="engine">
+            <option value="google">Google</option>
+            <option value="duckduckgo">DuckDuckGo</option>
+            <option value="bing">Bing</option>
+            <option value="kagi">Kagi</option>
+            <option value="brave">Brave</option>
+          </select>
+        </label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Weather</legend>
+        <label>OpenWeatherMap API key <input name="weatherKey" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your key"></label>
+        <p class="hint">Free key from <a href="https://home.openweathermap.org/api_keys" target="_blank" rel="noopener">openweathermap.org</a>. It's saved in this browser only, never in the repo. New keys can take up to 2 hours to start working.</p>
+        <label>Location <input name="location" type="text" placeholder="City, e.g. Toronto"></label>
+        <p class="hint">Leave empty to use your browser's location.</p>
+        <label>Units
+          <select name="units"><option value="celsius">°C</option><option value="fahrenheit">°F</option></select>
+        </label>
+      </fieldset>
+
+      <fieldset>
+        <legend>GitHub</legend>
+        <label>Username <input name="githubUser" type="text" placeholder="octocat" autocomplete="off"></label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Claude usage</legend>
+        <p class="hint" id="claude-mode-hint"></p>
+        <label>Access token <input name="claudeToken" type="password" autocomplete="off" spellcheck="false" placeholder="Only if the server sets ACCESS_TOKEN"></label>
+        <label>Custom usage URL (optional) <input name="claudeUrl" type="url" placeholder="Leave empty to use this server"></label>
+        <p class="hint">Only needed if the page is hosted somewhere other than the newtab server. Format is in the README.</p>
+      </fieldset>
+
+      <fieldset>
+        <legend>Shortcuts</legend>
+        <div id="shortcut-editor" class="shortcut-editor"></div>
+        <button type="button" class="ghost-btn" id="shortcut-add">+ Add shortcut</button>
+      </fieldset>
+
+      <div class="settings-actions">
+        <button type="button" class="ghost-btn" id="settings-export">Export</button>
+        <button type="button" class="ghost-btn" id="settings-import">Import</button>
+        <button type="button" class="ghost-btn danger" id="settings-reset">Reset</button>
+      </div>
+    </form>
+  </aside>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+# Example for your homelab. Put the secrets in a .env file next to this one:
+#   CLAUDE_SESSION_KEY=sk-ant-sid01-...
+#   ACCESS_TOKEN=some-long-random-string   (optional, see README)
+services:
+  newtab:
+    image: ghcr.io/blushell/newtab:latest
+    container_name: newtab
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      CLAUDE_SESSION_KEY: ${CLAUDE_SESSION_KEY}
+      ACCESS_TOKEN: ${ACCESS_TOKEN:-}
+      TZ: America/Toronto
