@@ -355,8 +355,14 @@
   }
 
   // ---------- Weather (OpenWeatherMap) ----------
-  // Weather icons live as <symbol>s in index.html; this just picks one.
-  const setWxIcon = (name) => { $('weather-icon-use').setAttribute('href', '#wx-' + name); };
+  // Animated weather icons live as <template>s in index.html; this swaps one in.
+  const setWxIcon = (name) => {
+    const box = $('weather-icon');
+    if (box.dataset.icon === name) return; // don't restart the animation on every refresh
+    const tpl = $('wx-' + name) || $('wx-cloud');
+    box.replaceChildren(tpl.content.cloneNode(true));
+    box.dataset.icon = name;
+  };
 
   // OpenWeatherMap condition codes: https://openweathermap.org/weather-conditions
   function iconFor(id, isDay) {
@@ -426,8 +432,8 @@
       const text = capitalise(cond.description || cond.main || '');
       setWxIcon(iconFor(cond.id, isDay));
       $('weather-temp').textContent = Math.round(now.main.temp) + '°';
-      $('weather-desc').textContent = name ? `${text} · ${name}` : text;
-      $('weather-hilo').textContent = `H ${Math.round(Math.max(...temps))}°  L ${Math.round(Math.min(...temps))}°`;
+      $('weather-desc').textContent = text;
+      $('weather-hilo').textContent = `↑ ${Math.round(Math.max(...temps))}°  ↓ ${Math.round(Math.min(...temps))}°`;
       $('weather').title = `${text}${name ? ' in ' + name : ''} · feels like ${Math.round(now.main.feels_like)}°`;
     } catch (err) {
       if (err.kind === 'place') return fail('Place not found', 'check Settings');
