@@ -110,7 +110,7 @@ button, input, select { font: inherit; }
 }
 .clock { text-align: center; }
 .time {
-  font-family: "Space Grotesk", sans-serif; font-weight: 300; font-size: clamp(64px, 13vh - 30px, 128px); line-height: 1;
+  font-family: "Space Grotesk", sans-serif; font-weight: 300; font-size: clamp(64px, 13vh - 40px, 128px); line-height: 1;
   letter-spacing: -0.04em; color: var(--white); font-variant-numeric: tabular-nums;
 }
 .time .ampm { font-size: 36px; letter-spacing: 0; color: var(--muted); margin-left: 8px; }
@@ -306,6 +306,42 @@ a.card:hover { border-color: #3A404A; }
 .cal-ev .what span { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cal-ev .chip { height: 20px; font-size: 11px; padding: 0 8px; }
 .cal-empty { padding: 10px 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
+
+/* Turtle buddy (buddy.js) */
+.search.with-buddy { margin-top: 10px; }
+.buddy { position: absolute; bottom: calc(100% - 2px); left: 12px; width: 66px; height: 33px; z-index: 4; pointer-events: none; }
+.buddy-clip { position: absolute; left: -24px; right: -24px; bottom: 0; height: 90px; overflow: hidden; pointer-events: none; } /* hides it "behind" the bar */
+.buddy-body {
+  position: absolute; left: 24px; bottom: 0; padding: 0; border: 0; background: none; line-height: 0;
+  cursor: pointer; pointer-events: auto; transition: transform .45s cubic-bezier(.3, 1.4, .5, 1);
+}
+.buddy-body:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.buddy-art { display: block; }
+.buddy-art svg { display: block; }
+.buddy.sunk .buddy-body { transform: translateY(36px); transition: none; }
+.buddy-body.hop { animation: buddy-hop .45s ease-out; }
+.buddy-body.wobble { animation: buddy-wobble .22s linear infinite; }
+.buddy-body.flipped { transform: rotate(180deg); }
+.buddy-body.spin { animation: buddy-spin .6s ease-in-out; }
+@keyframes buddy-hop { 30% { transform: translateY(-12px); } 60% { transform: translateY(0); } 80% { transform: translateY(-3px); } }
+@keyframes buddy-wobble { 25% { transform: rotate(-6deg); } 75% { transform: rotate(6deg); } }
+@keyframes buddy-spin { 50% { transform: translateY(-14px) rotate(180deg); } 100% { transform: rotate(360deg); } }
+.buddy-fx { position: absolute; left: 0; bottom: 30px; width: 66px; height: 0; pointer-events: none; }
+.buddy-particle { position: absolute; bottom: 0; line-height: 0; animation: buddy-rise 1.3s ease-out both; }
+.buddy-particle.float { animation: buddy-float 1.6s ease-out both; }
+@keyframes buddy-rise {
+  0% { transform: translate(-50%, 0) scale(.6); opacity: 0; }
+  15% { transform: translate(-50%, -6px) scale(1); opacity: 1; }
+  100% { transform: translate(-50%, -30px); opacity: 0; }
+}
+@keyframes buddy-float { 0% { transform: translate(-50%, 0); opacity: 0; } 20% { opacity: .9; } 100% { transform: translate(0, -34px); opacity: 0; } }
+.buddy-bubble {
+  position: absolute; bottom: 46px; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  padding: 5px 9px; background: #E6E8EB; color: #12161C; font-size: 12px; font-weight: 600;
+  border: 2px solid #12161C; box-shadow: 3px 3px 0 rgba(0, 0, 0, .35); pointer-events: none;
+}
+.buddy.still .buddy-body { animation: none !important; transition: none !important; }
+.buddy-leaf { position: absolute; bottom: calc(100% - 2px); z-index: 3; line-height: 0; transform-origin: bottom center; transition: transform .2s; pointer-events: none; }
 
 @media (max-width: 640px) {
   .calendar { grid-template-columns: 1fr; }

@@ -75,6 +75,16 @@ In **Settings → Background** choose the default dark background, a colour, an 
 
 In **Settings → Particles** turn on an animated background: **Constellation** (dots in your accent colour that link up and reach toward the mouse), **Starfield** (twinkling stars with the odd shooting star), **Snow** or **Fireflies**, with an amount slider. Particles pause when the tab is hidden and stay still if your system asks for reduced motion.
 
+### Turtle buddy
+
+A little pixel turtle lives on top of the search bar. On its own it wanders along the bar, blinks, looks around, stretches, hops, finds and munches leaves, and falls asleep (with z's) if you leave the page alone for a while. It reacts to you too:
+
+- **Click in the search bar:** it looks up curiously; it nods along as you type, and gets excited about bangs.
+- **Click a day in the calendar:** it hops and tells you what's on (or that the day is free).
+- **Click the turtle:** it hides in its shell, sends hearts, or spins. Poke it three times quickly and it flips onto its back.
+
+Turn it off under **Settings → Widgets → Turtle buddy**. It keeps still if your system asks for reduced motion, unless you turn on **Animate anyway**.
+
 ### Bangs
 
 Search with a bang to jump straight to a site, like DuckDuckGo:
@@ -119,7 +129,7 @@ Needs Node 18 or newer. Open <http://localhost:8080>.
 ## Files
 
 ```
-public/            the page: index.html, style.css, app.js, particles.js, icon.svg
+public/            the page: index.html, style.css, app.js, particles.js, buddy.js, icon.svg
   manifest.json    optional: load public/ as a Firefox/Chrome add-on instead
 server/server.js   serves public/, /api/claude-usage and /api/calendar
 server/calendar.js reads iCal feeds (repeats, time zones, exceptions)

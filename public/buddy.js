@@ -1,0 +1,389 @@
+/* Pixel turtle that lives on top of the search bar.
+   Exposes window.NewtabBuddy = { mount(form), setEnabled(on), setMotion(allowed), react(type, data) }. */
+(() => {
+  'use strict';
+
+  // ---------- Sprite ----------
+  const PX = 3; // screen pixels per sprite pixel
+  const PAL = {
+    k: '#1C2A1F', S: '#3E9B4F', s: '#2B6E37', h: '#86D886', b: '#D9B866', B: '#A8863F',
+    g: '#8FD37E', G: '#5EA850', e: '#0E120E', p: '#F29CA3', w: '#FFFFFF',
+  };
+  const BASE = [
+    '......kkkkkk..........',
+    '....kkhhSSSSkk........',
+    '...khhSsSSSsSSk..kkk..',
+    '..khSSsssSsssSSkkgggk.',
+    '..kSSsSSsssSSsSkggwek.',
+    '.kSSssSSSsSSSssSgggpk.',
+    'Gkbbbbbbbbbbbbbbkgggk.',
+    '..kBBBBBBBBBBBBk.kkk..',
+    '...kgk......kgk.......',
+    '...kGk......kGk.......',
+    '...kkk......kkk.......',
+  ];
+  const W = BASE[0].length, H = BASE.length;
+  const grid = (rows) => rows.map((r) => r.split(''));
+  const str = (g) => g.map((r) => r.join(''));
+
+  function withLegs(rows, back, front) {
+    const g = grid(rows);
+    const pats = [['k', 'g', 'k'], ['k', 'G', 'k'], ['k', 'k', 'k']];
+    for (let i = 0; i < 3; i++) {
+      g[8 + i] = Array(W).fill('.');
+      for (const x0 of [back, front]) for (let j = 0; j < 3; j++) g[8 + i][x0 + j] = pats[i][j];
+    }
+    return str(g);
+  }
+  function shiftHead(rows, dy) {
+    const g = grid(rows);
+    const head = [];
+    for (let y = 1; y <= 8; y++) { head[y] = g[y].slice(17, 22); for (let x = 17; x < 22; x++) g[y][x] = '.'; }
+    for (let y = 1; y <= 8; y++) {
+      const ty = y + dy;
+      if (ty < 0 || ty >= H) continue;
+      for (let i = 0; i < 5; i++) if (head[y][i] !== '.') g[ty][17 + i] = head[y][i];
+    }
+    return str(g);
+  }
+  const eyes = (rows, from, to) => rows.map((r) => r.replace(/w/g, from).replace(/e/g, to));
+  function inShell() {
+    const g = grid(BASE);
+    for (let y = 0; y < H; y++) for (let x = 17; x < W; x++) g[y][x] = '.';
+    g[3][16] = '.'; g[4][16] = 'k'; g[5][16] = 'k'; g[6][0] = '.';
+    for (let y = 8; y < H; y++) g[y] = Array(W).fill('.');
+    const rows = str(g).slice(0, 8);
+    return [...Array(3).fill('.'.repeat(W)), ...rows];
+  }
+  const FRAMES = {
+    idle: BASE,
+    walk1: withLegs(BASE, 2, 13),
+    walk2: withLegs(BASE, 4, 11),
+    blink: eyes(BASE, 'g', 'k'),
+    happy: eyes(BASE, 'k', 'g'),
+    lookUp: shiftHead(BASE, -1),
+    chew: shiftHead(BASE, 1),
+    sleep: eyes(shiftHead(BASE, 1), 'g', 'k'),
+    shell: inShell(),
+  };
+  const NS = 'http://www.w3.org/2000/svg';
+  // Builds a crisp pixel-art <svg> from rows of palette letters.
+  function pixelSvg(rows, palette, scale) {
+    const w = rows[0].length, h = rows.length;
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    svg.setAttribute('width', w * scale);
+    svg.setAttribute('height', h * scale);
+    svg.setAttribute('shape-rendering', 'crispEdges');
+    svg.setAttribute('aria-hidden', 'true');
+    rows.forEach((r, y) => {
+      for (let x = 0; x < w;) {
+        const c = r[x];
+        let n = 1;
+        while (x + n < w && r[x + n] === c) n++; // merge runs of one colour
+        if (palette[c]) {
+          const rect = document.createElementNS(NS, 'rect');
+          rect.setAttribute('x', x); rect.setAttribute('y', y);
+          rect.setAttribute('width', n); rect.setAttribute('height', 1);
+          rect.setAttribute('fill', palette[c]);
+          svg.append(rect);
+        }
+        x += n;
+      }
+    });
+    return svg;
+  }
+  const svgCache = {};
+  const frameSvg = (name) => (svgCache[name] || (svgCache[name] = pixelSvg(FRAMES[name], PAL, PX))).cloneNode(true);
+
+  // Tiny pixel icons for effects (5x5).
+  const ICONS = {
+    heart: ['.r.r.', 'rrrrr', 'rrrrr', '.rrr.', '..r..'],
+    plus: ['..y..', '..y..', 'yyyyy', '..y..', '..y..'],
+    bang: ['..y..', '..y..', '..y..', '.....', '..y..'],
+    ask: ['.ccc.', '...c.', '..cc.', '.....', '..c..'],
+    zed: ['zzzz.', '..z..', '.z...', 'zzzz.', '.....'],
+    leaf: ['...gg', '..ggG', '.gGG.', 'gG...', 'k....'],
+  };
+  const ICON_PAL = { r: '#F7768E', y: '#F2C14E', c: '#C9D1D9', z: '#AEB7C2', g: '#8FD37E', G: '#5EA850', k: '#6B4F2A' };
+  const iconSvg = (name, size = 3) => pixelSvg(ICONS[name], ICON_PAL, size);
+
+  // ---------- State ----------
+  const SPRITE_W = W * PX, SPRITE_H = H * PX;
+  let root, body, art, fx, bubble, form;
+  let enabled = false, motion = true;
+  let x = 0, facing = 1, frame = 'idle';
+  let busy = false, sleeping = false, walking = false;
+  let timers = [];
+  let lastActivity = Date.now();
+  let clicks = [];
+  const later = (fn, ms) => { const t = setTimeout(fn, ms); timers.push(t); return t; };
+  const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  const maxX = () => Math.max(0, (form ? form.clientWidth : 600) - SPRITE_W - 24);
+
+  function setFrame(name) {
+    if (frame === name || !art) return;
+    frame = name;
+    art.replaceChildren(frameSvg(name));
+  }
+  function setFacing(dir) { facing = dir; art.style.transform = dir < 0 ? 'scaleX(-1)' : ''; }
+  function place(nx, ms = 0) {
+    x = Math.max(0, Math.min(maxX(), nx));
+    root.style.transition = ms ? `left ${ms}ms linear` : 'none';
+    root.style.left = (12 + x) + 'px';
+  }
+
+  // ---------- Effects ----------
+  function particle(icon, opts = {}) {
+    if (!fx) return;
+    const n = document.createElement('span');
+    n.className = 'buddy-particle' + (opts.float ? ' float' : '');
+    n.append(iconSvg(icon, opts.size || 3));
+    n.style.left = (SPRITE_W / 2 + (opts.dx || 0) + (facing > 0 ? 10 : -10)) + 'px';
+    n.style.animationDelay = (opts.delay || 0) + 'ms';
+    fx.append(n);
+    setTimeout(() => n.remove(), 1600 + (opts.delay || 0));
+  }
+  let bubbleTimer = 0;
+  function say(text, ms = 2600) {
+    if (!bubble) return;
+    bubble.textContent = text;
+    bubble.hidden = false;
+    // keep the bubble inside the search bar's width
+    const w = bubble.offsetWidth;
+    const want = SPRITE_W / 2 - w / 2;
+    const minLeft = -x - 6, maxLeft = (form.clientWidth - 24) - x - w + 6;
+    bubble.style.left = Math.max(minLeft, Math.min(maxLeft, want)) + 'px';
+    clearTimeout(bubbleTimer);
+    bubbleTimer = setTimeout(() => { bubble.hidden = true; }, ms);
+  }
+  function hop() {
+    if (!motion) return;
+    body.classList.remove('hop'); void body.offsetWidth; body.classList.add('hop');
+  }
+
+  // ---------- Idle behaviours ----------
+  function walkTo(target, then) {
+    if (!motion) { then && then(); return; }
+    target = Math.max(0, Math.min(maxX(), target));
+    const dist = Math.abs(target - x);
+    if (dist < 4) { then && then(); return; }
+    setFacing(target > x ? 1 : -1);
+    walking = true;
+    const ms = dist / 38 * 1000;
+    place(target, ms);
+    let step = 0;
+    const legs = setInterval(() => { if (!sleeping) setFrame(step++ % 2 ? 'walk1' : 'walk2'); }, 150);
+    later(() => { clearInterval(legs); walking = false; setFrame('idle'); then && then(); }, ms);
+  }
+  const IDLE_ACTIONS = [
+    [4, () => walkTo(rand(0, maxX()), done)],
+    [2, () => { setFacing(-facing); later(() => { setFacing(-facing); done(); }, rand(700, 1400)); }], // look around
+    [2, () => { setFrame('lookUp'); later(() => { setFrame('idle'); done(); }, 1200); }],            // stretch
+    [1, () => { hop(); later(done, 500); }],
+    [2, eatLeaf],
+    [2, () => later(done, rand(1500, 3000))],                                                        // just sit
+  ];
+  function done() { busy = false; scheduleIdle(); }
+  function scheduleIdle() {
+    if (!enabled || !motion) return;
+    later(() => {
+      if (busy || sleeping || walking) return scheduleIdle();
+      busy = true;
+      const total = IDLE_ACTIONS.reduce((s, [w]) => s + w, 0);
+      let r = Math.random() * total;
+      for (const [w, fn] of IDLE_ACTIONS) { if ((r -= w) < 0) { fn(); return; } }
+      done();
+    }, rand(3500, 8000));
+  }
+  function eatLeaf() {
+    // a leaf appears a little ahead; the turtle walks over and munches it
+    const ahead = x + facing * rand(40, 90);
+    const target = Math.max(0, Math.min(maxX(), ahead));
+    const leaf = document.createElement('span');
+    leaf.className = 'buddy-leaf';
+    leaf.append(iconSvg('leaf', 3));
+    const leafX = target + (facing > 0 ? SPRITE_W - 6 : -9);
+    leaf.style.left = (12 + leafX) + 'px';
+    form.append(leaf);
+    later(() => walkTo(target, () => {
+      setFacing(leafX > x ? 1 : -1);
+      let n = 0;
+      const munch = setInterval(() => {
+        setFrame(n % 2 ? 'idle' : 'chew');
+        leaf.style.transform = `scale(${Math.max(0.2, 1 - n * 0.14)})`;
+        if (++n > 6) {
+          clearInterval(munch); leaf.remove(); setFrame('happy');
+          particle('plus');
+          later(() => { setFrame('idle'); done(); }, 900);
+        }
+      }, 260);
+    }), 500);
+  }
+  function blinkLoop() {
+    later(() => {
+      if (enabled && !sleeping && !busy && frame === 'idle') {
+        setFrame('blink');
+        setTimeout(() => { if (frame === 'blink') setFrame('idle'); }, 140);
+      }
+      blinkLoop();
+    }, rand(2500, 6000));
+  }
+
+  // ---------- Sleep ----------
+  let zTimer = 0;
+  function sleep() {
+    if (sleeping || busy) return;
+    sleeping = true;
+    setFrame('sleep');
+    const z = () => { particle('zed', { float: true, size: 3 }); zTimer = setTimeout(z, 1400); };
+    z();
+  }
+  function wake() {
+    if (!sleeping) return;
+    sleeping = false;
+    clearTimeout(zTimer);
+    setFrame('idle');
+    particle('bang');
+    hop();
+  }
+  function activity() {
+    lastActivity = Date.now();
+    if (sleeping) wake();
+  }
+
+  // ---------- Reactions ----------
+  function onClickBuddy() {
+    activity();
+    const now = Date.now();
+    clicks = clicks.filter((t) => now - t < 2500).concat(now);
+    if (busy && clicks.length < 3) return;
+    busy = true;
+    if (clicks.length >= 3) {
+      // too many pokes: flips over and kicks its legs
+      clicks = [];
+      body.classList.add('flipped');
+      let n = 0;
+      const kick = setInterval(() => setFrame(n++ % 2 ? 'walk1' : 'walk2'), 120);
+      say(pick(['Whoa!', 'Help, I’m upside down!', 'Not again…']));
+      later(() => { clearInterval(kick); body.classList.remove('flipped'); setFrame('idle'); hop(); done(); }, 2200);
+      return;
+    }
+    const r = Math.random();
+    if (r < 0.45) {
+      // hides in its shell, wobbles, pops back out
+      setFrame('shell');
+      body.classList.add('wobble');
+      later(() => {
+        body.classList.remove('wobble');
+        setFrame('idle'); hop(); particle('bang');
+        later(done, 500);
+      }, 1400);
+    } else if (r < 0.8) {
+      setFrame('happy'); hop();
+      particle('heart', { dx: -8 }); particle('heart', { dx: 6, delay: 180 }); particle('heart', { dx: -1, delay: 360 });
+      say(pick(['Hi!', 'Hehe', ':)', 'Hello friend', 'Boop!']), 1600);
+      later(() => { setFrame('idle'); done(); }, 1200);
+    } else {
+      body.classList.add('spin');
+      particle('plus');
+      later(() => { body.classList.remove('spin'); done(); }, 700);
+    }
+  }
+
+  let lastNod = 0, bangSaid = false;
+  const REACTIONS = {
+    'search-focus'() {
+      activity();
+      if (busy || walking) return;
+      // look toward where you type (the left of the bar)
+      setFacing(x > 40 ? -1 : 1);
+      setFrame('lookUp');
+      particle('ask');
+      bangSaid = false;
+      later(() => { if (frame === 'lookUp') setFrame('idle'); }, 900);
+    },
+    typing(data) {
+      activity();
+      const v = (data && data.value) || '';
+      if (v.startsWith('!') && !bangSaid) { bangSaid = true; say(pick(['Ooh, a bang!', 'Bang bang!', 'Shortcut time'])); return; }
+      // nod along as you type
+      const now = Date.now();
+      if (busy || walking || now - lastNod < 160) return;
+      lastNod = now;
+      setFrame('chew');
+      setTimeout(() => { if (frame === 'chew') setFrame('idle'); }, 110);
+    },
+    date(data) {
+      activity();
+      if (!data) return;
+      hop();
+      particle(data.count ? 'bang' : 'plus');
+      let text;
+      if (data.count) text = data.count > 1 ? `${data.title} +${data.count - 1} more` : data.title;
+      else text = data.today ? pick(['Nothing today. Nap time?', 'Free day!']) : pick(['Free day!', 'Nothing planned', 'All clear']);
+      if (data.today && data.count) text = 'Today: ' + text;
+      say(text, 3200);
+    },
+  };
+
+  // ---------- Public API ----------
+  function mount(searchForm) {
+    if (root) return;
+    form = searchForm;
+    const mk = (tag, cls) => { const n = document.createElement(tag); if (cls) n.className = cls; return n; };
+    root = mk('div', 'buddy');
+    root.hidden = true;
+    root.classList.toggle('still', !motion);
+    fx = mk('div', 'buddy-fx');
+    bubble = mk('div', 'buddy-bubble');
+    bubble.hidden = true;
+    const clip = mk('div', 'buddy-clip');
+    body = mk('button', 'buddy-body');
+    body.type = 'button';
+    body.setAttribute('aria-label', 'Turtle buddy. Click to say hi.');
+    art = mk('span', 'buddy-art');
+    body.append(art); clip.append(body); root.append(fx, bubble, clip);
+    frame = '';
+    setFrame('idle');
+    body.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); onClickBuddy(); });
+    body.addEventListener('animationend', () => body.classList.remove('hop'));
+    form.append(root);
+    ['pointermove', 'keydown', 'pointerdown'].forEach((ev) => window.addEventListener(ev, activity, { passive: true }));
+    setInterval(() => { if (enabled && motion && !sleeping && !busy && Date.now() - lastActivity > 90e3) sleep(); }, 5000);
+    window.addEventListener('resize', () => { if (root) place(x); });
+  }
+  function start() {
+    clearTimers();
+    busy = false; walking = false;
+    place(rand(0, maxX()));
+    setFacing(Math.random() < 0.5 ? 1 : -1);
+    setFrame('idle');
+    // pop up from behind the bar
+    if (motion) {
+      root.classList.add('sunk');
+      requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('sunk')));
+    }
+    blinkLoop();
+    scheduleIdle();
+  }
+  window.NewtabBuddy = {
+    mount,
+    setEnabled(on) {
+      if (!root || on === enabled) return;
+      enabled = on;
+      root.hidden = !on;
+      form.classList.toggle('with-buddy', on);
+      if (on) start(); else { clearTimers(); sleeping = false; clearTimeout(zTimer); }
+    },
+    setMotion(allowed) {
+      if (allowed === motion) return;
+      motion = allowed;
+      if (root) root.classList.toggle('still', !allowed);
+      if (enabled) start();
+    },
+    react(type, data) { if (enabled && REACTIONS[type]) REACTIONS[type](data); },
+  };
+})();

@@ -6,7 +6,7 @@
   // ---------- Settings ----------
   const STORE_KEY = 'newtab.settings.v1';
   const DEFAULTS = {
-    show: { logo: true, weather: true, clock: true, search: true, shortcuts: true, claude: true, github: true, calendar: true },
+    show: { logo: true, weather: true, clock: true, search: true, shortcuts: true, claude: true, github: true, calendar: true, buddy: true },
     logoText: 'newtab',
     logoImage: '',
     clock24: true,
@@ -132,6 +132,11 @@
       force: !!settings.forceMotion,
     });
     document.documentElement.classList.toggle('force-motion', !!settings.forceMotion);
+    if (window.NewtabBuddy) {
+      const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches && !settings.forceMotion;
+      window.NewtabBuddy.setMotion(!still);
+      window.NewtabBuddy.setEnabled(!!settings.show.buddy && !!settings.show.search);
+    }
   }
   function syncSettingsVisibility() {
     document.querySelectorAll('[data-bg]').forEach((n) => { n.hidden = !n.dataset.bg.split(' ').includes(settings.bgType); });
@@ -294,6 +299,8 @@
     else location.href = (ENGINES[settings.engine] || ENGINES.google).url + encodeURIComponent(q);
   });
 
+  const buddy = (type, data) => { if (window.NewtabBuddy) window.NewtabBuddy.react(type, data); };
+
   // ---------- Bang suggestions ----------
   const input = $('q');
   const menu = $('bang-menu');
@@ -388,8 +395,8 @@
     } else chip.hidden = true;
   }
 
-  input.addEventListener('input', () => { renderMenu(); updateBangChip(); });
-  input.addEventListener('focus', renderMenu);
+  input.addEventListener('input', () => { renderMenu(); updateBangChip(); buddy('typing', { value: input.value }); });
+  input.addEventListener('focus', () => { renderMenu(); buddy('search-focus'); });
   input.addEventListener('blur', () => setTimeout(closeMenu, 100));
   input.addEventListener('keydown', (e) => {
     if (menu.hidden || !menuItems.length) { if (e.key === 'Escape') closeMenu(); return; }
@@ -873,7 +880,11 @@
         type: 'button',
         class: 'cal-day' + (d.getMonth() !== cal.month.getMonth() ? ' other' : '') + (key === dayKey(now) ? ' today' : ''),
         'aria-label': label, 'aria-pressed': String(cal.selected === key),
-        onclick: () => { cal.selected = cal.selected === key ? null : key; renderCalendar(); },
+        onclick: () => {
+          cal.selected = cal.selected === key ? null : key;
+          renderCalendar();
+          if (cal.selected) buddy('date', { today: key === dayKey(now), count: evs.length, title: evs[0] && evs[0].title });
+        },
       }, [el('span', { class: 'num', text: String(d.getDate()) }), dots]));
     }
 
@@ -1121,6 +1132,7 @@
   function renderAll() { applyLook(); tick(); renderShortcuts(); }
   function refreshAll() { loadWeather(); loadClaude(); loadGitHub(); loadCalendar(); }
 
+  if (window.NewtabBuddy) window.NewtabBuddy.mount($('search-form'));
   renderAll();
   renderGrid(null);
   // Put the cursor in the search box as soon as the page opens (and when it's restored from history).
