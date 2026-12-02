@@ -77,7 +77,7 @@ In **Settings → Particles** turn on an animated background: **Constellation** 
 
 ### Turtle buddy
 
-A little pixel turtle lives on top of the search bar. On its own it wanders along the bar, blinks, looks around, stretches, hops, finds and munches leaves, and falls asleep (with z's) if you leave the page alone for a while. It reacts to you too:
+A little pixel turtle lives on top of the search bar. On its own it wanders along the bar, blinks, looks around, stretches, hops, finds and munches leaves, and falls asleep (with z's) if you leave the page alone for a while. Every so often it ducks behind the search bar and peeks out from behind the weather, the Claude or GitHub card, or the calendar, then scurries back. It reacts to you too:
 
 - **Click in the search bar:** it looks up curiously; it nods along as you type, and gets excited about bangs.
 - **Click a day in the calendar:** it hops and tells you what's on (or that the day is free).

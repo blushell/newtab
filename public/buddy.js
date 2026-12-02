@@ -205,6 +205,113 @@
     if (leafEl) { leafEl.remove(); leafEl = null; }
     setFrame('idle');
   }
+  // ---------- Hide and seek: duck behind the search bar, peek out from behind another widget ----------
+  let away = false, peekEl = null, peekBody = null, peekArt = null, peekFace = 1, peekTimers = [];
+  const plater = (fn, ms) => { const t = setTimeout(fn, ms); peekTimers.push(t); return t; };
+  const PEEK_TARGETS = [['#weather', ['left']], ['#claude', ['left', 'top']], ['#github', ['right', 'top']], ['#calendar', ['left', 'right', 'top']]];
+  const SHOW = 44; // how much of the turtle shows when peeking round a side
+  function peekSpots() {
+    const spots = [];
+    if (!document.getElementById('settings').hidden) return spots;
+    for (const [sel, sides] of PEEK_TARGETS) {
+      const n = document.querySelector(sel);
+      if (!n || !n.offsetParent) continue;
+      const r = n.getBoundingClientRect();
+      if (!r.width) continue;
+      for (const side of sides) {
+        let box;
+        if (side === 'left') box = { left: r.left - SHOW, top: r.bottom - SPRITE_H - 10, w: SHOW, h: SPRITE_H };
+        else if (side === 'right') box = { left: r.right, top: r.bottom - SPRITE_H - 10, w: SHOW, h: SPRITE_H };
+        else { if (r.width < SPRITE_W + 40) continue; box = { left: r.left + rand(16, r.width - SPRITE_W - 16), top: r.top - SPRITE_H + 2, w: SPRITE_W, h: SPRITE_H }; }
+        if (box.left < 4 || box.top < 4 || box.left + box.w > innerWidth - 4 || box.top + box.h > innerHeight - 4) continue;
+        spots.push({ side, box });
+      }
+    }
+    return spots;
+  }
+  const hiddenTransform = (side) => (side === 'left' ? `translateX(${SHOW}px)` : side === 'right' ? `translateX(-${SHOW}px)` : 'translateY(36px)');
+  function setPeekFrame(name) { if (peekArt) peekArt.replaceChildren(frameSvg(name)); }
+  function peekParticle(icon) {
+    if (!peekEl) return;
+    const n = document.createElement('span');
+    n.className = 'buddy-particle';
+    n.append(iconSvg(icon, 3));
+    n.style.left = (peekFace < 0 ? 12 : peekEl.offsetWidth - 12) + 'px';
+    peekEl.querySelector('.buddy-peek-fx').append(n);
+    setTimeout(() => n.remove(), 1400);
+  }
+  function hideAndSeek() {
+    const spots = peekSpots();
+    if (!spots.length || !motion) { done(); return; }
+    const spot = pick(spots);
+    away = true;
+    root.classList.add('ducking'); // slide down behind the search bar
+    later(() => { if (away) showPeek(spot); }, 650);
+  }
+  function showPeek({ side, box }) {
+    root.style.visibility = 'hidden';
+    const mk = (tag, cls) => { const n = document.createElement(tag); n.className = cls; return n; };
+    peekEl = mk('div', 'buddy-peek');
+    Object.assign(peekEl.style, { left: box.left + scrollX + 'px', top: box.top + scrollY + 'px', width: box.w + 'px', height: box.h + 'px' });
+    const clip = mk('div', 'buddy-peek-clip');
+    peekBody = mk('button', 'buddy-peek-body');
+    peekBody.type = 'button';
+    peekBody.setAttribute('aria-label', 'Turtle buddy, peeking. Click to send it home.');
+    peekArt = mk('span', 'buddy-art');
+    peekFace = side === 'left' ? -1 : side === 'right' ? 1 : pick([1, -1]);
+    if (peekFace < 0) peekArt.style.transform = 'scaleX(-1)';
+    setPeekFrame('idle');
+    peekBody.style.left = (side === 'right' ? SHOW - SPRITE_W : 0) + 'px'; // show the head end
+    peekBody.style.transform = hiddenTransform(side);
+    peekBody.append(peekArt); clip.append(peekBody); peekEl.append(mk('div', 'buddy-peek-fx'), clip);
+    document.body.append(peekEl);
+    peekBody.addEventListener('click', (e) => { e.stopPropagation(); activity(); peekParticle('heart'); comeHome(true); });
+    void peekBody.offsetWidth;
+    peekBody.style.transition = 'transform .5s cubic-bezier(.3, 1.3, .5, 1)';
+    peekBody.style.transform = 'none';
+    peekEl.dataset.side = side;
+    // look around a bit while out
+    plater(() => setPeekFrame('blink'), 900);
+    plater(() => setPeekFrame('idle'), 1040);
+    plater(() => { setPeekFrame('lookUp'); if (Math.random() < 0.5) peekParticle(pick(['bang', 'ask'])); }, 1600);
+    plater(() => setPeekFrame('idle'), 2400);
+    plater(() => setPeekFrame('blink'), 2900);
+    plater(() => setPeekFrame('idle'), 3040);
+    plater(() => comeHome(false), rand(3600, 5200));
+  }
+  function comeHome(fast) {
+    if (!away) return;
+    peekTimers.forEach(clearTimeout); peekTimers = [];
+    const el = peekEl, bodyEl = peekBody;
+    peekEl = peekBody = peekArt = null;
+    const back = () => {
+      if (el) el.remove();
+      away = false;
+      clearTimers(); // drop anything queued while away
+      place(rand(0, maxX()));
+      setFacing(Math.random() < 0.5 ? 1 : -1);
+      setFrame('idle');
+      root.classList.remove('ducking');
+      root.classList.add('sunk');          // start hidden behind the bar...
+      root.style.visibility = '';
+      requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('sunk'))); // ...and pop up
+      busy = false; reacting = false;
+      scheduleIdle();
+    };
+    if (!el || !bodyEl) { back(); return; }
+    const ms = fast ? 220 : 420;
+    bodyEl.style.transition = `transform ${ms}ms ease-in`;
+    bodyEl.style.transform = hiddenTransform(el.dataset.side);
+    setTimeout(back, ms + 250);
+  }
+  function abandonPeek() { // instant cleanup (turned off, restarted)
+    peekTimers.forEach(clearTimeout); peekTimers = [];
+    if (peekEl) peekEl.remove();
+    peekEl = peekBody = peekArt = null;
+    away = false;
+    if (root) { root.style.visibility = ''; root.classList.remove('ducking'); }
+  }
+
   const IDLE_ACTIONS = [
     [4, () => walkTo(rand(0, maxX()), done)],
     [2, () => { setFacing(-facing); later(() => { setFacing(-facing); done(); }, rand(700, 1400)); }], // look around
@@ -212,12 +319,13 @@
     [1, () => { hop(); later(done, 500); }],
     [2, eatLeaf],
     [2, () => later(done, rand(1500, 3000))],                                                        // just sit
+    [1.5, hideAndSeek],                                                                              // pop out elsewhere
   ];
   function done() { busy = false; scheduleIdle(); }
   function scheduleIdle() {
     if (!enabled || !motion) return;
     later(() => {
-      if (busy || sleeping || walking) return scheduleIdle();
+      if (busy || sleeping || walking || away) return scheduleIdle();
       busy = true;
       const total = IDLE_ACTIONS.reduce((s, [w]) => s + w, 0);
       let r = Math.random() * total;
@@ -386,10 +494,11 @@
     body.addEventListener('animationend', () => body.classList.remove('hop'));
     form.append(root);
     ['pointermove', 'keydown', 'pointerdown'].forEach((ev) => window.addEventListener(ev, activity, { passive: true }));
-    setInterval(() => { if (enabled && motion && !sleeping && !busy && Date.now() - lastActivity > 90e3) sleep(); }, 5000);
-    window.addEventListener('resize', () => { if (root) place(x); });
+    setInterval(() => { if (enabled && motion && !sleeping && !busy && !away && Date.now() - lastActivity > 90e3) sleep(); }, 5000);
+    window.addEventListener('resize', () => { if (away) comeHome(true); else if (root) place(x); });
   }
   function start() {
+    abandonPeek();
     clearTimers(); clearReaction(); clearTimeout(blinkTimer);
     busy = false; walking = false; reacting = false;
     place(rand(0, maxX()));
@@ -410,7 +519,7 @@
       enabled = on;
       root.hidden = !on;
       form.classList.toggle('with-buddy', on);
-      if (on) start(); else { clearTimers(); clearReaction(); clearTimeout(blinkTimer); halt(); sleeping = false; clearTimeout(zTimer); }
+      if (on) start(); else { abandonPeek(); clearTimers(); clearReaction(); clearTimeout(blinkTimer); halt(); sleeping = false; clearTimeout(zTimer); }
     },
     setMotion(allowed) {
       if (allowed === motion) return;
@@ -418,6 +527,12 @@
       if (root) root.classList.toggle('still', !allowed);
       if (enabled) start();
     },
-    react(type, data) { if (enabled && REACTIONS[type]) REACTIONS[type](data); },
+    // Starts a round of hide-and-seek now (it also happens on its own now and then).
+    hideAndSeek() { if (enabled && motion && !away && !busy && !walking && !sleeping) { busy = true; hideAndSeek(); } },
+    react(type, data) {
+      if (!enabled || !REACTIONS[type]) return;
+      if (away) { comeHome(true); return; } // come back when you use the page
+      REACTIONS[type](data);
+    },
   };
 })();
