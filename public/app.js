@@ -405,10 +405,16 @@
     else if (e.key === 'Escape') { e.preventDefault(); closeMenu(); }
   });
 
-  // Press "/" anywhere to jump to the search box.
+  // Keyboard: "/" jumps to search, and typing anywhere on the page starts a search.
+  const isTyping = (t) => t && (['input', 'textarea', 'select'].includes((t.tagName || '').toLowerCase()) || t.isContentEditable);
   document.addEventListener('keydown', (e) => {
-    const tag = (e.target.tagName || '').toLowerCase();
-    if (e.key === '/' && !['input', 'textarea', 'select'].includes(tag)) { e.preventDefault(); $('q').focus(); }
+    if (isTyping(e.target) || !$('settings').hidden || !settings.show.search) {
+      if (e.key === 'Escape' && !$('settings').hidden) toggleSettings(false);
+      return;
+    }
+    if (e.key === '/') { e.preventDefault(); $('q').focus(); return; }
+    // A plain printable key (no Ctrl/Alt/Cmd shortcuts) moves focus to search; the key then lands in the box.
+    if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) $('q').focus();
     if (e.key === 'Escape' && !$('settings').hidden) toggleSettings(false);
   });
 
@@ -1117,6 +1123,10 @@
 
   renderAll();
   renderGrid(null);
+  // Put the cursor in the search box as soon as the page opens (and when it's restored from history).
+  const focusSearch = () => { if (settings.show.search && $('settings').hidden && !isTyping(document.activeElement)) $('q').focus({ preventScroll: true }); };
+  focusSearch();
+  window.addEventListener('pageshow', focusSearch);
   // Paint cached GitHub data straight away if we have it.
   if (settings.githubUser) {
     const c = cachedNow('gh-contrib', `https://github-contributions-api.jogruber.de/v4/${encodeURIComponent(settings.githubUser.trim())}?y=last`);
