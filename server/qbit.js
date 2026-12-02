@@ -38,8 +38,8 @@ async function login() {
     throw tagged('offline', `Can't reach qBittorrent at ${BASE}`);
   }
   const text = (await res.text()).trim();
-  if (res.status === 403) throw tagged('auth', 'qBittorrent has temporarily banned this IP after failed logins');
-  if (!res.ok || text !== 'Ok.') throw tagged('auth', 'qBittorrent rejected the username or password');
+  if (res.status === 403) throw tagged('banned', 'qBittorrent has temporarily banned this IP after failed logins');
+  if (!res.ok || text !== 'Ok.') throw tagged('auth', `qBittorrent rejected the username or password (HTTP ${res.status}: ${text.slice(0, 60) || 'empty reply'})`);
   const cookies = typeof res.headers.getSetCookie === 'function' ? res.headers.getSetCookie() : [res.headers.get('set-cookie') || ''];
   const m = cookies.join(';').match(/SID=([^;]+)/);
   sid = m ? m[1] : null;

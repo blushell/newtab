@@ -1188,6 +1188,7 @@
   const QB_ERRORS = {
     not_configured: { short: 'Not set up', long: 'Add QBIT_URL (and QBIT_USERNAME / QBIT_PASSWORD) to the newtab container.' },
     auth: { short: 'Login failed', long: 'qBittorrent rejected the login. Check QBIT_USERNAME and QBIT_PASSWORD on the container.' },
+    banned: { short: 'Temporarily blocked', long: 'qBittorrent blocked the newtab server after too many failed logins. Fix the login, then restart qBittorrent (or wait for the ban to end, 1 hour by default).' },
     offline: { short: 'Not reachable', long: "The newtab server can't reach qBittorrent. Check QBIT_URL and that qBittorrent is running." },
     token: { short: 'Access token needed', long: 'Add the server access token in Settings.' },
     missing: { short: 'Needs the server', long: 'qBittorrent needs the newtab server (Docker).' },
@@ -1201,7 +1202,7 @@
       qb.error = null;
     } catch (err) {
       // a single hiccup keeps the last good list; a setup problem is shown straight away
-      if (!qb.data || ['not_configured', 'auth', 'token', 'missing'].includes(err.kind)) qb.error = QB_ERRORS[err.kind] || QB_ERRORS.upstream;
+      if (!qb.data || ['not_configured', 'auth', 'banned', 'token', 'missing'].includes(err.kind)) qb.error = QB_ERRORS[err.kind] || QB_ERRORS.upstream;
     }
     renderQbit();
   }
