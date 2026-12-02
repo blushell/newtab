@@ -463,7 +463,50 @@
       fillIcon(icon, s, url);
       nav.append(el('a', { class: 'shortcut', href: url.href, title: url.hostname }, [icon, el('span', { class: 'shortcut-name', text: s.name || url.hostname })]));
     }
+    scPage = 0;
+    layoutShortcuts();
   }
+
+  // ---------- Shortcut carousel ----------
+  const SC_TILE = 70, SC_GAP = 8, SC_MAX = 8;
+  let scPage = 0;
+  function scPerPage() {
+    // up to 8 per row; fewer when the window is narrow. The arrows (36px each side) may use the column's side padding.
+    const room = Math.min(688, document.querySelector('.center').clientWidth) - 2 * 36;
+    return Math.max(1, Math.min(SC_MAX, Math.floor((room + SC_GAP) / (SC_TILE + SC_GAP))));
+  }
+  function layoutShortcuts() {
+    const nav = $('shortcuts'), total = nav.children.length;
+    const per = scPerPage();
+    const paged = total > per;
+    const shown = paged ? per : total;
+    $('sc-viewport').style.width = shown ? (shown * SC_TILE + (shown - 1) * SC_GAP + 6) + 'px' : '';
+    const pages = Math.max(1, Math.ceil(total / per));
+    scPage = Math.max(0, Math.min(scPage, pages - 1));
+    // the last page shows the last 8, so it's always full
+    const first = paged ? Math.min(scPage * per, total - per) : 0;
+    nav.style.transform = first ? `translateX(${-first * (SC_TILE + SC_GAP)}px)` : '';
+    $('sc-prev').hidden = $('sc-next').hidden = !paged;
+    $('sc-prev').disabled = scPage === 0;
+    $('sc-next').disabled = scPage >= pages - 1;
+    // tiles that are off-screen shouldn't be reachable by Tab until you page to them
+    [...nav.children].forEach((a, i) => { const off = paged && (i < first || i >= first + per); a.tabIndex = off ? -1 : 0; a.setAttribute('aria-hidden', String(off)); });
+  }
+  const scGo = (d) => { scPage += d; layoutShortcuts(); };
+  $('sc-prev').addEventListener('click', () => scGo(-1));
+  $('sc-next').addEventListener('click', () => scGo(1));
+  // scroll sideways (trackpad, or Shift + mouse wheel) over the shortcuts to page through them
+  let scWheelAt = 0;
+  $('sc-carousel').addEventListener('wheel', (e) => {
+    const dx = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : (e.shiftKey ? e.deltaY : 0);
+    if (!dx || $('sc-next').hidden) return;
+    e.preventDefault();
+    const now = Date.now();
+    if (now - scWheelAt < 350 || Math.abs(dx) < 8) return;
+    scWheelAt = now;
+    scGo(dx > 0 ? 1 : -1);
+  }, { passive: false });
+  window.addEventListener('resize', () => layoutShortcuts());
 
   // Shrink an uploaded icon to 128px so it's small enough to keep in settings.
   async function iconFromFile(file) {
@@ -590,7 +633,14 @@
     $('weather').setAttribute('aria-expanded', String(open));
     if (open) loadForecast();
   }
-  $('weather').addEventListener('click', () => toggleForecast($('forecast').hidden));
+  // Opens while the mouse is over the weather box (or the panel), closes shortly after it leaves.
+  // Clicking/Enter still opens it for keyboard and touch.
+  let fcCloseTimer = 0;
+  const wrap = document.querySelector('.weather-wrap');
+  wrap.addEventListener('mouseenter', () => { clearTimeout(fcCloseTimer); if ($('forecast').hidden) toggleForecast(true); });
+  wrap.addEventListener('mouseleave', () => { clearTimeout(fcCloseTimer); fcCloseTimer = setTimeout(() => toggleForecast(false), 180); });
+  $('weather').addEventListener('click', () => { if ($('forecast').hidden) toggleForecast(true); });
+  wrap.addEventListener('focusout', (e) => { if (!wrap.contains(e.relatedTarget)) toggleForecast(false); });
   document.addEventListener('mousedown', (e) => {
     if (!$('forecast').hidden && !e.target.closest('.weather-wrap')) toggleForecast(false);
   });

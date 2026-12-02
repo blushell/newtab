@@ -65,6 +65,8 @@ button, input, select { font: inherit; }
   padding: 14px 16px 10px; border-radius: 16px; border: 1px solid var(--border); background: var(--surface);
   box-shadow: 0 20px 50px rgba(0, 0, 0, .55);
 }
+/* invisible bridge over the gap so moving the mouse down into the panel doesn't close it */
+.forecast::before { content: ""; position: absolute; left: 0; right: 0; top: -10px; height: 10px; }
 .fc-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 6px; }
 .fc-head h2 { margin: 0; font-size: 15px; font-weight: 600; color: var(--white); }
 .fc-head span { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -154,9 +156,21 @@ button, input, select { font: inherit; }
 .search input { flex: 1; min-width: 0; background: transparent; border: 0; outline: none; color: var(--white); font-size: 16px; }
 .search input::placeholder { color: var(--muted); }
 
-.shortcuts { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; max-width: 640px; }
+/* Shortcuts: one row of up to 8; more than that becomes a carousel with arrows */
+.sc-carousel { position: relative; display: flex; justify-content: center; max-width: 100%; }
+.sc-viewport { flex: none; overflow: hidden; padding: 3px; } /* padding keeps focus rings visible */
+.shortcuts { display: flex; flex-wrap: nowrap; gap: 8px; transition: transform .35s cubic-bezier(.3, .8, .3, 1); }
+.sc-arrow {
+  position: absolute; top: 0; width: 28px; height: 52px; padding: 0; border-radius: 10px;
+  border: 1px solid var(--border); background: var(--surface); color: var(--muted); cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+}
+.sc-arrow.prev { right: calc(100% + 8px); }
+.sc-arrow.next { left: calc(100% + 8px); }
+.sc-arrow:hover:not(:disabled) { color: var(--white); border-color: #3A404A; }
+.sc-arrow:disabled { opacity: .35; cursor: default; }
 .shortcut {
-  width: 80px; display: flex; flex-direction: column; align-items: center; gap: 8px;
+  flex: none; width: 70px; display: flex; flex-direction: column; align-items: center; gap: 8px;
   font-size: 12px; color: var(--text-2); text-align: center;
 }
 .shortcut:hover { color: var(--white); }
@@ -168,7 +182,7 @@ button, input, select { font: inherit; }
 .shortcut-icon img { width: 26px; height: 26px; object-fit: contain; }
 /* Custom icons are a little larger than favicons */
 .shortcut-icon.custom img { width: 36px; height: 36px; border-radius: 8px; object-fit: contain; }
-.shortcut-name { max-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shortcut-name { max-width: 70px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Status cards */
 .status { width: 100%; max-width: 640px; margin-top: clamp(0px, 1.5vh - 4px, 12px); display: flex; flex-wrap: wrap; gap: 10px; }
@@ -385,6 +399,12 @@ a.card:hover { border-color: #3A404A; }
     0 9px var(--ink), 3px 9px var(--ink),
     9px 6px rgba(0, 0, 0, .35), 6px 9px rgba(0, 0, 0, .35), 3px 12px rgba(0, 0, 0, .35);
 }
+.buddy.ducking .buddy-body { transform: translateY(36px); transition: transform .5s ease-in; }
+/* Peeking out from behind another widget: a clipped window at the widget's edge */
+.buddy-peek { position: absolute; z-index: 9; pointer-events: none; }
+.buddy-peek-clip { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.buddy-peek-body { position: absolute; bottom: 0; padding: 0; border: 0; background: none; line-height: 0; cursor: pointer; pointer-events: auto; }
+.buddy-peek-fx { position: absolute; left: 0; right: 0; bottom: 100%; height: 0; pointer-events: none; }
 .buddy.still .buddy-body { animation: none !important; transition: none !important; }
 .buddy-leaf { position: absolute; bottom: calc(100% - 2px); z-index: 3; line-height: 0; transform-origin: bottom center; transition: transform .2s; pointer-events: none; }
 
