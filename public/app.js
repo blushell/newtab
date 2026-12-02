@@ -855,6 +855,7 @@
       grid.append(el('span', { class: 'cal-dow', 'aria-hidden': 'true', text: d.toLocaleDateString(undefined, { weekday: 'narrow' }) }));
     }
     const { start, weeks } = gridRange(cal.month);
+    grid.classList.toggle('six', weeks === 6); // six-week months get slightly shorter rows
     for (let i = 0; i < weeks * 7; i++) {
       const d = addDays(start, i);
       const key = dayKey(d);

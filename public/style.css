@@ -1,4 +1,5 @@
 :root {
+  --top-pad: clamp(12px, 2.5vh, 24px);
   --bg: #0F1115;
   --surface: #161A20;
   --surface-2: #1A1E25;
@@ -41,7 +42,7 @@ button, input, select { font: inherit; }
 /* Top bar */
 .topbar {
   display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
-  gap: 16px; padding: 24px 64px 24px 40px; /* right side leaves room for the corner gear */
+  gap: 16px; padding: var(--top-pad) 64px var(--top-pad) 40px; /* right side leaves room for the corner gear */
 }
 .logo { display: flex; align-items: center; gap: 12px; color: var(--text); }
 .logo-mark { color: var(--accent); display: flex; }
@@ -92,7 +93,7 @@ button, input, select { font: inherit; }
 }
 /* Settings gear: small, pinned to the very top-right corner */
 #settings-btn {
-  position: fixed; top: 24px; right: 16px; z-index: 5; /* top lines up with the weather box */
+  position: fixed; top: var(--top-pad); right: 16px; z-index: 5; /* top lines up with the weather box */
   width: 34px; height: 34px; border-radius: 10px;
   background: rgba(22, 26, 32, .6); color: var(--muted);
 }
@@ -102,16 +103,18 @@ button, input, select { font: inherit; }
 
 /* Centre column */
 .center {
-  width: 100%; max-width: 688px; margin: 0 auto; padding: 56px 24px 40px;
-  display: flex; flex-direction: column; align-items: center; gap: 28px;
+  width: 100%; max-width: 688px; margin: 0 auto;
+  /* Spacing and clock size shrink on shorter windows so everything fits without scrolling */
+  padding: clamp(4px, 2.5vh - 8px, 56px) 24px clamp(12px, 2vh, 40px);
+  display: flex; flex-direction: column; align-items: center; gap: clamp(12px, 2.6vh - 6px, 28px);
 }
 .clock { text-align: center; }
 .time {
-  font-family: "Space Grotesk", sans-serif; font-weight: 300; font-size: 128px; line-height: 1;
+  font-family: "Space Grotesk", sans-serif; font-weight: 300; font-size: clamp(64px, 13vh - 30px, 128px); line-height: 1;
   letter-spacing: -0.04em; color: var(--white); font-variant-numeric: tabular-nums;
 }
 .time .ampm { font-size: 36px; letter-spacing: 0; color: var(--muted); margin-left: 8px; }
-.date { margin-top: 12px; font-size: 18px; color: var(--muted); }
+.date { margin-top: clamp(6px, 1vh, 12px); font-size: 18px; color: var(--muted); }
 
 .search {
   position: relative;
@@ -140,7 +143,7 @@ button, input, select { font: inherit; }
 .shortcut-name { max-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Status cards */
-.status { width: 100%; max-width: 640px; margin-top: 12px; display: flex; flex-wrap: wrap; gap: 10px; }
+.status { width: 100%; max-width: 640px; margin-top: clamp(0px, 1.5vh - 4px, 12px); display: flex; flex-wrap: wrap; gap: 10px; }
 .card {
   flex: 1 1 280px; min-width: 0; padding: 16px 18px; border-radius: 12px;
   border: 1px solid var(--border); background: var(--surface); color: var(--text);
@@ -252,7 +255,7 @@ a.card:hover { border-color: #3A404A; }
 
 /* Calendar: next-up line */
 .next-up {
-  margin-top: 14px; display: inline-flex; align-items: center; gap: 10px; max-width: 100%;
+  margin-top: clamp(8px, 1.3vh, 14px); display: inline-flex; align-items: center; gap: 10px; max-width: 100%;
   height: 40px; padding: 0 16px 0 12px; border-radius: 20px; border: 1px solid var(--border);
   background: var(--surface); color: var(--text); font-size: 14px;
 }
@@ -270,18 +273,19 @@ a.card:hover { border-color: #3A404A; }
 
 /* Calendar: month card */
 .calendar { flex: none; width: 100%; max-width: 640px; display: grid; grid-template-columns: 290px 1fr; gap: 22px; }
-.cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
 .cal-head h2 { font-size: 15px; }
 .cal-nav { display: flex; gap: 4px; }
 .cal-nav .mini-btn { width: 28px; height: 28px; font-size: 15px; }
 .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
 .cal-dow { text-align: center; font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; padding-bottom: 2px; }
 .cal-day {
-  height: 40px; border: 0; border-radius: 8px; background: transparent; cursor: pointer; padding: 3px 0 0;
-  display: flex; flex-direction: column; align-items: center; gap: 3px; color: var(--text); font-size: 13px;
+  height: clamp(30px, 3.6vh, 36px); border: 0; border-radius: 8px; background: transparent; cursor: pointer; padding: 2px 0 0;
+  display: flex; flex-direction: column; align-items: center; gap: 2px; color: var(--text); font-size: 13px;
 }
+.cal-grid.six .cal-day { height: clamp(28px, 3.2vh - 1px, 36px); }
 .cal-day:hover { background: #1F242C; }
-.cal-day .num { width: 26px; height: 26px; border-radius: 13px; display: flex; align-items: center; justify-content: center; }
+.cal-day .num { width: 25px; height: 25px; border-radius: 13px; display: flex; align-items: center; justify-content: center; }
 .cal-day.other { color: #4B535E; }
 .cal-day.today .num { background: var(--accent); color: #0F1115; font-weight: 700; }
 .cal-day[aria-pressed="true"] { background: #23282F; }
@@ -293,7 +297,7 @@ a.card:hover { border-color: #3A404A; }
 .cal-side-head a { font-size: 12px; color: var(--muted); }
 .cal-side-head a:hover { color: var(--white); }
 .cal-list { margin: 0; padding: 0; list-style: none; }
-.cal-ev { display: flex; align-items: center; gap: 10px; padding: 7px 0; }
+.cal-ev { display: flex; align-items: center; gap: 10px; padding: clamp(4px, 0.7vh, 7px) 0; }
 .cal-ev.past { opacity: .5; }
 .cal-ev .cal-bar { flex: none; width: 3px; height: 30px; border-radius: 2px; background: var(--accent); }
 .cal-ev .when { flex: none; width: 64px; font-size: 12px; font-weight: 600; color: var(--text); }
@@ -307,8 +311,8 @@ a.card:hover { border-color: #3A404A; }
   .calendar { grid-template-columns: 1fr; }
   .cal-side { border-left: 0; padding-left: 0; border-top: 1px solid #23282F; padding-top: 12px; }
   .next-more { display: none; }
-  .topbar { padding: 16px 56px 16px 20px; }
-  #settings-btn { top: 16px; right: 12px; }
+  .topbar { padding: var(--top-pad) 56px var(--top-pad) 20px; }
+  #settings-btn { right: 12px; }
   .center { padding-top: 24px; }
   .time { font-size: 88px; }
   .weather-text { display: none; }
