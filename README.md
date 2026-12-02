@@ -104,6 +104,8 @@ Search with a bang to jump straight to a site, like DuckDuckGo:
 
 New keys can take up to two hours to start working.
 
+Click the weather box for the forecast. The free plan gives the next 5 days; to see 7, subscribe to [One Call 3.0](https://openweathermap.org/api/one-call-3) in your OpenWeatherMap account (1,000 calls a day are free, but it asks for a payment card). The page uses it automatically once it's on, with the same key.
+
 ### About the Claude usage endpoints
 
 claude.ai doesn't have a public usage API. The server calls the same endpoints claude.ai's own **Settings → Usage** page uses (`/api/organizations` and `/api/organizations/<id>/usage`). Anthropic could change them at any time, so if the card stops working after a claude.ai update, that's the likely cause. claude.ai's bot protection could also occasionally block requests from your homelab; the card then says **claude.ai blocked the server** and keeps showing the last numbers.

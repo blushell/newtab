@@ -23,13 +23,20 @@
         <span class="logo-text" id="logo-text">newtab</span>
       </a>
       <div class="topbar-right">
-        <div class="pill weather" id="weather" data-widget="weather" title="Weather">
-          <span class="weather-icon" id="weather-icon" aria-hidden="true"></span>
-          <span class="weather-temp" id="weather-temp">--°</span>
-          <span class="weather-text">
-            <span class="weather-desc" id="weather-desc">Loading…</span>
-            <span class="weather-hilo" id="weather-hilo"></span>
-          </span>
+        <div class="weather-wrap" data-widget="weather">
+          <button type="button" class="pill weather" id="weather" title="Weather" aria-expanded="false" aria-controls="forecast">
+            <span class="weather-icon" id="weather-icon" aria-hidden="true"></span>
+            <span class="weather-temp" id="weather-temp">--°</span>
+            <span class="weather-text">
+              <span class="weather-desc" id="weather-desc">Loading…</span>
+              <span class="weather-hilo" id="weather-hilo"></span>
+            </span>
+          </button>
+          <div class="forecast" id="forecast" role="dialog" aria-labelledby="fc-title" hidden>
+            <div class="fc-head"><h2 id="fc-title">Forecast</h2><span id="fc-place"></span></div>
+            <ul class="fc-list" id="fc-list"></ul>
+            <p class="fc-note" id="fc-note" hidden></p>
+          </div>
         </div>
         <button type="button" class="icon-btn" id="settings-btn" aria-label="Open settings" aria-expanded="false" aria-controls="settings">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
@@ -63,9 +70,7 @@
 
       <section class="status" aria-label="Status">
         <a class="card claude" id="claude" data-widget="claude" href="https://claude.ai/settings/usage" target="_blank" rel="noopener">
-          <span class="claude-tile" aria-hidden="true">
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v6M12 15v6M3 12h6M15 12h6M5.6 5.6l4.2 4.2M14.2 14.2l4.2 4.2M18.4 5.6l-4.2 4.2M9.8 14.2l-4.2 4.2"/></svg>
-          </span>
+          <img class="claude-tile" src="claude.svg" alt="" width="46" height="46">
           <div class="claude-body">
             <h2 class="sr-only">Claude usage</h2>
             <div class="meter">
@@ -198,6 +203,7 @@
         <legend>Weather</legend>
         <label>OpenWeatherMap API key <input name="weatherKey" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your key"></label>
         <p class="hint">Free key from <a href="https://home.openweathermap.org/api_keys" target="_blank" rel="noopener">openweathermap.org</a>. It's saved in this browser only, never in the repo. New keys can take up to 2 hours to start working.</p>
+        <p class="hint">Click the weather to see the forecast. The free plan gives 5 days; for 7, subscribe to <a href="https://openweathermap.org/api/one-call-3" target="_blank" rel="noopener">One Call 3.0</a> (1,000 free calls a day) with the same key.</p>
         <label>Location <input name="location" type="text" placeholder="City, e.g. Toronto"></label>
         <p class="hint">Leave empty to use your browser's location.</p>
         <label>Units

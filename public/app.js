@@ -523,6 +523,79 @@
   // Two-letter codes for Canadian provinces whose initials don't spell the code.
   const STATE_CODES = { on: 'Ontario', qc: 'Quebec', ab: 'Alberta', mb: 'Manitoba', sk: 'Saskatchewan', yt: 'Yukon', nu: 'Nunavut' };
 
+  let wxPlace = null, wxToday = null;
+
+  // ---------- Forecast panel ----------
+  // Tries One Call 3.0 (8 days, needs to be switched on in your OpenWeatherMap account);
+  // falls back to the free plan's 5-day / 3-hour forecast, grouped into days.
+  async function forecastDays() {
+    const { qs } = wxPlace;
+    try {
+      const d = await cachedJSON('onecall', `${OWM}/data/3.0/onecall?${qs}&exclude=current,minutely,hourly,alerts`, 60 * 6e4);
+      if (!d || !Array.isArray(d.daily)) throw new Error('no daily');
+      const off = d.timezone_offset || 0;
+      return { full: true, days: d.daily.slice(0, 7).map((x) => ({ key: localKey(x.dt, off), dt: x.dt, off, hi: x.temp.max, lo: x.temp.min, id: x.weather[0].id, desc: capitalise(x.weather[0].description), pop: x.pop || 0 })) };
+    } catch {
+      const f = await cachedJSON('forecast5', `${OWM}/data/2.5/forecast?${qs}`, 30 * 6e4);
+      const off = (f.city && f.city.timezone) || 0;
+      const byDay = new Map();
+      for (const e of f.list || []) {
+        const k = localKey(e.dt, off);
+        if (!byDay.has(k)) byDay.set(k, { key: k, dt: e.dt, off, hi: -Infinity, lo: Infinity, pop: 0, pick: null, pickGap: 99 });
+        const g = byDay.get(k);
+        g.hi = Math.max(g.hi, e.main.temp_max); g.lo = Math.min(g.lo, e.main.temp_min); g.pop = Math.max(g.pop, e.pop || 0);
+        const hour = new Date((e.dt + off) * 1000).getUTCHours(), gap = Math.abs(hour - 13); // describe the day by its early afternoon
+        if (gap < g.pickGap) { g.pick = e.weather[0]; g.pickGap = gap; }
+      }
+      const days = [...byDay.values()].map((g) => ({ ...g, id: g.pick.id, desc: capitalise(g.pick.description) }));
+      if (days.length && wxToday) { // fold in what the weather box knows about today
+        days[0].hi = Math.max(days[0].hi, wxToday.hi); days[0].lo = Math.min(days[0].lo, wxToday.lo);
+      }
+      return { full: false, days: days.slice(0, 6) };
+    }
+  }
+  const localKey = (unix, off) => new Date((unix + off) * 1000).toISOString().slice(0, 10);
+  async function loadForecast() {
+    const list = $('fc-list'), note = $('fc-note');
+    if (!wxPlace) { list.replaceChildren(el('li', { class: 'fc-empty', text: 'Set up weather in Settings first.' })); return; }
+    $('fc-place').textContent = wxPlace.name || '';
+    if (!list.children.length) list.append(el('li', { class: 'fc-empty', text: 'Loading…' }));
+    let res;
+    try { res = await forecastDays(); } catch { list.replaceChildren(el('li', { class: 'fc-empty', text: "Couldn't load the forecast." })); return; }
+    const { days, full } = res;
+    $('fc-title').textContent = full ? '7-day forecast' : 'Forecast';
+    const lo = Math.min(...days.map((d) => d.lo)), hi = Math.max(...days.map((d) => d.hi)), span = Math.max(1, hi - lo);
+    list.replaceChildren(...days.map((d, i) => {
+      const icon = el('span', { class: 'fc-icon', 'aria-hidden': 'true' });
+      icon.append(($('wx-' + iconFor(d.id, true)) || $('wx-cloud')).content.cloneNode(true));
+      const bar = el('span');
+      bar.style.left = ((d.lo - lo) / span * 100) + '%';
+      bar.style.width = Math.max(4, (d.hi - d.lo) / span * 100) + '%';
+      const dayName = i === 0 ? 'Today' : new Date((d.dt + d.off) * 1000).toLocaleDateString(undefined, { weekday: 'short', timeZone: 'UTC' });
+      const pop = d.pop >= 0.2 ? `${Math.round(d.pop * 10) * 10}%` : '';
+      return el('li', { class: 'fc-row', title: `${d.desc}${pop ? ` · ${pop} chance of precipitation` : ''}` }, [
+        el('span', { class: 'fc-day', text: dayName }),
+        icon,
+        el('span', { class: 'fc-pop', text: pop, 'aria-label': pop ? `${pop} chance of precipitation` : '' }),
+        el('span', { class: 'fc-lo', text: fmtTemp(d.lo), 'aria-label': `low ${fmtTemp(d.lo)}` }),
+        el('span', { class: 'fc-range', 'aria-hidden': 'true' }, [bar]),
+        el('span', { class: 'fc-hi', text: fmtTemp(d.hi), 'aria-label': `high ${fmtTemp(d.hi)}` }),
+      ]);
+    }));
+    note.hidden = true; // the free plan's 5 days are fine; the One Call tip lives in Settings
+  }
+  function toggleForecast(open) {
+    const panel = $('forecast');
+    panel.hidden = !open;
+    $('weather').setAttribute('aria-expanded', String(open));
+    if (open) loadForecast();
+  }
+  $('weather').addEventListener('click', () => toggleForecast($('forecast').hidden));
+  document.addEventListener('mousedown', (e) => {
+    if (!$('forecast').hidden && !e.target.closest('.weather-wrap')) toggleForecast(false);
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('forecast').hidden) { toggleForecast(false); $('weather').focus(); } });
+
   async function loadWeather() {
     if (!settings.show.weather) return;
     const key = settings.weatherKey.trim();
@@ -537,6 +610,7 @@
       const place = await resolvePlace(key);
       const units = settings.units === 'fahrenheit' ? 'imperial' : 'metric';
       const qs = `lat=${place.lat}&lon=${place.lon}&units=${units}&appid=${encodeURIComponent(key)}`;
+      wxPlace = { name: place.name, qs };
       const [now, forecast] = await Promise.all([
         cachedJSON('weather', `${OWM}/data/2.5/weather?${qs}`, 10 * 6e4),
         cachedJSON('forecast', `${OWM}/data/2.5/forecast?${qs}&cnt=8`, 30 * 6e4).catch(() => null)
@@ -557,6 +631,9 @@
       $('weather-desc').textContent = text;
       $('weather-hilo').textContent = `↑ ${fmtTemp(Math.max(...temps))}  ↓ ${fmtTemp(Math.min(...temps))}`;
       $('weather').title = `${text}${name ? ' in ' + name : ''} · feels like ${fmtTemp(now.main.feels_like)}`;
+      wxPlace.name = name;
+      wxToday = { hi: Math.max(...temps), lo: Math.min(...temps), id: cond.id, desc: text };
+      if (!$('forecast').hidden) loadForecast();
     } catch (err) {
       if (err.kind === 'place') return fail('Place not found', 'check Settings');
       if (/^401/.test(err.message)) return fail('API key not working', 'new keys can take ~2h');

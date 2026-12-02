@@ -55,7 +55,35 @@ button, input, select { font: inherit; }
   border: 1px solid var(--border); background: var(--surface);
   display: flex; align-items: center; gap: 10px;
 }
-.weather { height: 60px; padding: 0 20px 0 10px; border-radius: 16px; }
+.weather-wrap { position: relative; }
+.weather { height: 60px; padding: 0 20px 0 10px; border-radius: 16px; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.weather:hover, .weather[aria-expanded="true"] { border-color: #3A404A; }
+
+/* 7-day (or 5-day) forecast panel under the weather box */
+.forecast {
+  position: absolute; top: calc(100% + 8px); right: 0; z-index: 8; width: min(360px, calc(100vw - 24px));
+  padding: 14px 16px 10px; border-radius: 16px; border: 1px solid var(--border); background: var(--surface);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, .55);
+}
+.fc-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 6px; }
+.fc-head h2 { margin: 0; font-size: 15px; font-weight: 600; color: var(--white); }
+.fc-head span { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fc-list { margin: 0; padding: 0; list-style: none; }
+.fc-row {
+  display: grid; grid-template-columns: 52px 32px 38px 36px 1fr 36px; align-items: center; gap: 8px;
+  padding: 6px 0; border-top: 1px solid #1F242B; font-size: 14px; color: var(--text);
+}
+.fc-row:first-child { border-top: 0; }
+.fc-day { font-weight: 600; color: var(--white); }
+.fc-icon { display: flex; width: 30px; height: 30px; }
+.fc-icon svg { width: 30px; height: 30px; overflow: visible; }
+.fc-pop { font-size: 12px; font-weight: 600; color: #7DCFFF; }
+.fc-lo { text-align: right; color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; }
+.fc-hi { font-weight: 700; color: var(--white); font-variant-numeric: tabular-nums; }
+.fc-range { position: relative; height: 6px; border-radius: 3px; background: #262B33; }
+.fc-range span { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: linear-gradient(90deg, #7AA2F7, #9ECE6A 55%, #E0AF68); }
+.fc-note { margin: 8px 0 2px; font-size: 11px; line-height: 1.4; color: var(--muted); }
+.fc-empty { padding: 10px 0; font-size: 13px; color: var(--muted); }
 .weather-icon { display: flex; width: 44px; height: 44px; flex: none; }
 .weather-icon svg { width: 44px; height: 44px; overflow: visible; }
 .weather-temp { font-size: 30px; font-weight: 700; line-height: 1; letter-spacing: -0.02em; color: var(--white); font-variant-numeric: tabular-nums; }
@@ -155,10 +183,7 @@ a.card:hover { border-color: #3A404A; }
 .row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .claude { display: flex; align-items: center; gap: 14px; }
-.claude-tile {
-  flex: none; width: 46px; height: 46px; border-radius: 12px; background: var(--claude);
-  display: flex; align-items: center; justify-content: center;
-}
+.claude-tile { flex: none; display: block; width: 46px; height: 46px; }
 .claude-body { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 14px; }
 .meter { display: flex; flex-direction: column; gap: 7px; }
 .bar { height: 9px; border-radius: 5px; background: var(--track); overflow: hidden; }
