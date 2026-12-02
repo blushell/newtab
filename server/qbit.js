@@ -39,10 +39,16 @@ async function login() {
   }
   const text = (await res.text()).trim();
   if (res.status === 403) throw tagged('banned', 'qBittorrent has temporarily banned this IP after failed logins');
-  if (!res.ok || text !== 'Ok.') throw tagged('auth', `qBittorrent rejected the username or password (HTTP ${res.status}: ${text.slice(0, 60) || 'empty reply'})`);
+  // The session cookie is "SID" on older qBittorrent and "QBT_SID_<port>" on newer ones; keep whichever we get.
   const cookies = typeof res.headers.getSetCookie === 'function' ? res.headers.getSetCookie() : [res.headers.get('set-cookie') || ''];
-  const m = cookies.join(';').match(/SID=([^;]+)/);
-  sid = m ? m[1] : null;
+  let found = null;
+  for (const c of cookies) { const m = c.match(/^\s*((?:QBT_)?SID[^=;]*)=([^;]*)/i); if (m && m[2]) { found = `${m[1]}=${m[2]}`; break; } }
+  // Success is "Ok." on older versions and an empty 200/204 on newer ones; "Fails." means a wrong login.
+  if (!res.ok || text === 'Fails.' || (text && text !== 'Ok.')) {
+    throw tagged('auth', `qBittorrent rejected the username or password (HTTP ${res.status}: ${text.slice(0, 60) || 'empty reply'})`);
+  }
+  if (!found && text !== 'Ok.') throw tagged('auth', `qBittorrent accepted the login but sent no session cookie (HTTP ${res.status})`);
+  sid = found; // null when qBittorrent skips login for this address
 }
 
 // Both API calls can hit an expired session at once; let them share one login.
@@ -53,14 +59,14 @@ async function api(path, retried = false) {
   let res;
   try {
     res = await fetch(`${BASE}/api/v2${path}`, {
-      headers: { Referer: BASE, ...(sid ? { Cookie: `SID=${sid}` } : {}) },
+      headers: { Referer: BASE, Origin: BASE, ...(sid ? { Cookie: sid } : {}) },
       signal: AbortSignal.timeout(8000),
     });
   } catch (err) {
     throw tagged('offline', `Can't reach qBittorrent at ${BASE}`);
   }
   if (res.status === 403 && !retried) { await loginOnce(); return api(path, true); }
-  if (res.status === 403) throw tagged('auth', 'qBittorrent rejected the login');
+  if (res.status === 403) throw tagged('auth', `qBittorrent logged in but then refused the session (cookie ${sid ? sid.split('=')[0] : 'none'})`);
   if (!res.ok) throw tagged('upstream', `qBittorrent returned ${res.status}`);
   return res.json();
 }
