@@ -2,6 +2,7 @@
 #   CLAUDE_SESSION_KEY=sk-ant-sid01-...
 #   ACCESS_TOKEN=some-long-random-string   (optional, see README)
 #   CALENDAR_ICS=https://calendar.google.com/calendar/ical/.../basic.ics   (optional)
+#   QBIT_URL=http://10.0.0.135:8090   QBIT_USERNAME=admin   QBIT_PASSWORD=...   (optional)
 services:
   newtab:
     image: ghcr.io/blushell/newtab:latest
@@ -13,4 +14,8 @@ services:
       CLAUDE_SESSION_KEY: ${CLAUDE_SESSION_KEY}
       ACCESS_TOKEN: ${ACCESS_TOKEN:-}
       CALENDAR_ICS: ${CALENDAR_ICS:-}
+      QBIT_URL: ${QBIT_URL:-}
+      QBIT_USERNAME: ${QBIT_USERNAME:-}
+      QBIT_PASSWORD: ${QBIT_PASSWORD:-}
+      QBIT_PUBLIC_URL: ${QBIT_PUBLIC_URL:-}
       TZ: America/Toronto

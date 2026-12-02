@@ -6,7 +6,7 @@
   // ---------- Settings ----------
   const STORE_KEY = 'newtab.settings.v1';
   const DEFAULTS = {
-    show: { logo: true, weather: true, clock: true, search: true, shortcuts: true, claude: true, github: true, calendar: true, buddy: true },
+    show: { logo: true, weather: true, clock: true, search: true, shortcuts: true, claude: true, github: true, calendar: true, qbit: true, buddy: true },
     logoText: 'newtab',
     logoImage: '',
     clock24: true,
@@ -184,6 +184,7 @@
     else { img.removeAttribute('src'); img.hidden = true; $('logo-mark').hidden = false; }
     document.querySelectorAll('[data-widget]').forEach((n) => { n.hidden = !settings.show[n.dataset.widget]; });
     document.querySelector('.status').hidden = !settings.show.claude && !settings.show.github;
+    $('cal-row').hidden = !settings.show.calendar && !settings.show.qbit;
     applyBackground();
     applyParticles();
     const engine = ENGINES[settings.engine] || ENGINES.google;
@@ -1016,34 +1017,43 @@
       }, [el('span', { class: 'num', text: String(d.getDate()) }), dots]));
     }
 
-    // Side list: a chosen day, or what's coming up
-    const list = $('cal-list');
-    list.replaceChildren();
-    const open = $('cal-open');
-    if (cal.error) {
-      $('cal-side-title').textContent = 'Calendar';
-      list.append(el('li', { class: 'cal-empty', text: cal.error }));
-      return;
-    }
-    if (cal.selected) {
-      const [y, m, d] = cal.selected.split('-').map(Number);
-      const day = new Date(y, m - 1, d);
-      $('cal-side-title').textContent = dayKey(day) === dayKey(now) ? 'Today' : day.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
-      open.href = `https://calendar.google.com/calendar/r/day/${y}/${m}/${d}`;
-      const source = (cal.monthEvents.get(`${y}-${pad(m)}`) || {}).events || (cal.upcoming || {}).events || [];
-      const evs = eventsOn(source, day);
-      if (!evs.length) list.append(el('li', { class: 'cal-empty', text: 'Nothing scheduled.' }));
-      evs.slice(0, 6).forEach((ev) => list.append(evRow(ev, now, false)));
-      if (evs.length > 6) list.append(el('li', { class: 'cal-empty', text: `+${evs.length - 6} more` }));
-    } else {
-      $('cal-side-title').textContent = 'Coming up';
-      open.href = 'https://calendar.google.com';
-      const up = ((cal.upcoming || {}).events || []).filter((ev) => ev.e > now || (ev.allDay && dayKey(ev.s) === dayKey(now)));
-      if (!cal.upcoming) list.append(el('li', { class: 'cal-empty', text: 'Loading…' }));
-      else if (!up.length) list.append(el('li', { class: 'cal-empty', text: 'Nothing in the next three weeks.' }));
-      up.slice(0, 5).forEach((ev) => list.append(evRow(ev, now, true)));
-    }
+    // Message (not set up, can't load…) under the month
+    $('cal-msg').hidden = !cal.error;
+    $('cal-msg').textContent = cal.error || '';
+    renderDayPop();
   }
+
+  // Day card that drops down under the date you clicked
+  function renderDayPop() {
+    const pop = $('cal-pop');
+    if (!cal.selected) { pop.hidden = true; return; }
+    const btn = $('cal-grid').querySelector('.cal-day[aria-pressed="true"]');
+    if (!btn) { pop.hidden = true; return; }
+    const now = new Date();
+    const [y, m, d] = cal.selected.split('-').map(Number);
+    const day = new Date(y, m - 1, d);
+    $('cal-pop-title').textContent = (dayKey(day) === dayKey(now) ? 'Today · ' : '') + day.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+    $('cal-pop-open').href = `https://calendar.google.com/calendar/r/day/${y}/${m}/${d}`;
+    const source = (cal.monthEvents.get(`${y}-${pad(m)}`) || {}).events || (cal.upcoming || {}).events || [];
+    const evs = eventsOn(source, day);
+    const list = $('cal-list');
+    list.replaceChildren(...(evs.length ? evs.map((ev) => evRow(ev, now, false)) : [el('li', { class: 'cal-empty', text: cal.error ? cal.error : 'Nothing scheduled.' })]));
+    pop.hidden = false;
+    // sit just below the clicked day's row, or above it if there isn't room on screen
+    const below = btn.offsetTop + btn.offsetHeight + 6;
+    const spaceBelow = innerHeight - btn.getBoundingClientRect().bottom - 12;
+    pop.style.top = (pop.offsetHeight > spaceBelow && btn.offsetTop - pop.offsetHeight - 6 > -btn.getBoundingClientRect().top + 8
+      ? btn.offsetTop - pop.offsetHeight - 6
+      : below) + 'px';
+  }
+  function closeDayPop() {
+    if (!cal.selected) return;
+    cal.selected = null;
+    renderCalendar();
+  }
+  $('cal-pop-close').addEventListener('click', closeDayPop);
+  document.addEventListener('mousedown', (e) => { if (cal.selected && !e.target.closest('#calendar')) closeDayPop(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && cal.selected) closeDayPop(); });
 
   const CAL_ERRORS = {
     not_configured: 'Add your calendar’s secret iCal address as CALENDAR_ICS on the newtab container.',
@@ -1087,6 +1097,114 @@
   }
   $('cal-prev').addEventListener('click', () => changeMonth(-1));
   $('cal-next').addEventListener('click', () => changeMonth(1));
+
+  // ---------- qBittorrent ----------
+  const qb = { data: null, error: null, timer: 0 };
+  const fmtBytes = (n) => {
+    if (!n) return '0 B';
+    const u = ['B', 'KB', 'MB', 'GB', 'TB'];
+    const i = Math.min(u.length - 1, Math.floor(Math.log(n) / Math.log(1000)));
+    const v = n / 1000 ** i;
+    return `${v >= 100 || i === 0 ? Math.round(v) : v.toFixed(1)} ${u[i]}`;
+  };
+  const fmtSpeed = (n) => `${fmtBytes(n)}/s`;
+  const fmtEta = (s) => {
+    if (s == null) return '';
+    if (s < 60) return 'under a min';
+    const m = Math.round(s / 60);
+    if (m < 60) return `${m} min`;
+    const h = Math.floor(m / 60), r = m % 60;
+    if (h < 24) return r ? `${h} h ${r} min` : `${h} h`;
+    return `${Math.round(h / 24)} days`;
+  };
+  const QB_COLORS = { dl: '#7AA2F7', stalled: '#E0AF68', queued: '#9AA3AE', paused: '#6B7480', seed: '#2FD25A', done: '#2FD25A', error: '#F7768E' };
+  const NS = 'http://www.w3.org/2000/svg';
+  function ring(progress, color) {
+    const r = 14, circ = 2 * Math.PI * r;
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('width', 34); svg.setAttribute('height', 34); svg.setAttribute('viewBox', '0 0 34 34'); svg.setAttribute('aria-hidden', 'true');
+    const mk = (attrs) => { const c = document.createElementNS(NS, 'circle'); for (const [k, v] of Object.entries(attrs)) c.setAttribute(k, v); return c; };
+    svg.append(
+      mk({ cx: 17, cy: 17, r, fill: 'none', stroke: '#262B33', 'stroke-width': 4 }),
+      mk({ class: 'fill', cx: 17, cy: 17, r, fill: 'none', stroke: color, 'stroke-width': 4, 'stroke-linecap': 'round', 'stroke-dasharray': `${(circ * progress).toFixed(1)} ${circ.toFixed(1)}`, transform: 'rotate(-90 17 17)' }),
+    );
+    return svg;
+  }
+  function qbRow(t) {
+    const pct = Math.floor(t.progress * 100);
+    const complete = t.kind === 'seed' || t.kind === 'done';
+    const ringBox = el('span', { class: 'qb-ring' }, [ring(t.progress, QB_COLORS[t.kind] || '#7AA2F7'), el('b', { text: complete ? '✓' : String(pct) })]);
+    const size = complete ? fmtBytes(t.size) : `${fmtBytes(t.done)} of ${fmtBytes(t.size)}`;
+    let right;
+    switch (t.kind) {
+      case 'dl': right = [el('span', { class: 'down', text: `↓ ${fmtSpeed(t.dlspeed)}` }), el('span', { class: 'sub', text: t.eta != null ? fmtEta(t.eta) : '' })]; break;
+      case 'stalled': right = [el('span', { class: 'sub', text: 'Stalled' }), el('span', { class: 'sub', text: 'no peers' })]; break;
+      case 'queued': right = [el('span', { class: 'sub', text: 'Queued' })]; break;
+      case 'paused': right = [el('span', { class: 'sub', text: 'Paused' })]; break;
+      case 'seed': right = [el('span', { class: 'up', text: t.upspeed ? `↑ ${fmtSpeed(t.upspeed)}` : '↑ idle' }), el('span', { class: 'sub', text: 'seeding' })]; break;
+      case 'done': right = [el('span', { class: 'sub', text: 'Done' })]; break;
+      default: right = [el('span', { class: 'bad', text: 'Error' })];
+    }
+    return el('li', { class: 'qb-row' + (['paused', 'done', 'queued'].includes(t.kind) ? ' dim' : ''), title: `${t.name} · ${complete ? 'complete' : pct + '%'}` }, [
+      ringBox,
+      el('span', { class: 'qb-info' }, [el('b', { text: t.name }), el('span', { text: size })]),
+      el('span', { class: 'qb-right' }, right),
+    ]);
+  }
+  const QB_ROWS = 4;
+  function renderQbit() {
+    const list = $('qb-list');
+    if (qb.error) {
+      $('qb-summary').textContent = qb.error.short;
+      $('qb-down').textContent = ''; $('qb-up').textContent = '';
+      list.replaceChildren(el('li', { class: 'qb-empty', text: qb.error.long }));
+      return;
+    }
+    const d = qb.data;
+    if (!d) return;
+    const c = d.counts;
+    const parts = [];
+    if (c.active) parts.push(`${c.active} active`);
+    if (c.seeding) parts.push(`${c.seeding} seeding`);
+    if (c.paused) parts.push(`${c.paused} paused`);
+    if (c.queued) parts.push(`${c.queued} queued`);
+    $('qb-summary').textContent = parts.join(' · ') || (c.total ? `${c.total} finished` : 'Nothing here yet');
+    $('qb-down').textContent = `↓ ${fmtSpeed(d.dl_speed)}`;
+    $('qb-up').textContent = `↑ ${fmtSpeed(d.up_speed)}`;
+    if (d.webui) { $('qb-open').href = d.webui; $('qb-open').hidden = false; }
+    if (!d.torrents.length) { list.replaceChildren(el('li', { class: 'qb-empty', text: 'No torrents. Add one in qBittorrent and it will show up here.' })); return; }
+    // Show as many as fit beside the calendar (up to 4), and roll the rest into "+N more".
+    const calCard = $('calendar');
+    const limit = calCard.offsetParent && calCard.offsetTop === $('qbit').offsetTop ? calCard.offsetHeight : Infinity;
+    let n = Math.min(QB_ROWS, d.torrents.length);
+    const build = (k) => {
+      const rows = d.torrents.slice(0, k).map(qbRow);
+      if (d.torrents.length > k) rows.push(el('li', { class: 'qb-more', text: `+${d.torrents.length - k} more in qBittorrent` }));
+      list.replaceChildren(...rows);
+    };
+    build(n);
+    while (n > 1 && $('qbit').offsetHeight > limit + 1) build(--n);
+  }
+  const QB_ERRORS = {
+    not_configured: { short: 'Not set up', long: 'Add QBIT_URL (and QBIT_USERNAME / QBIT_PASSWORD) to the newtab container.' },
+    auth: { short: 'Login failed', long: 'qBittorrent rejected the login. Check QBIT_USERNAME and QBIT_PASSWORD on the container.' },
+    offline: { short: 'Not reachable', long: "The newtab server can't reach qBittorrent. Check QBIT_URL and that qBittorrent is running." },
+    token: { short: 'Access token needed', long: 'Add the server access token in Settings.' },
+    missing: { short: 'Needs the server', long: 'qBittorrent needs the newtab server (Docker).' },
+    upstream: { short: "Couldn't load", long: "qBittorrent didn't answer properly. Will retry shortly." },
+  };
+  async function loadQbit() {
+    if (!settings.show.qbit || document.hidden) return;
+    if (!calAvailable()) { qb.error = QB_ERRORS.missing; renderQbit(); return; }
+    try {
+      qb.data = await fetchUsageUrl('api/qbit');
+      qb.error = null;
+    } catch (err) {
+      // a single hiccup keeps the last good list; a setup problem is shown straight away
+      if (!qb.data || ['not_configured', 'auth', 'token', 'missing'].includes(err.kind)) qb.error = QB_ERRORS[err.kind] || QB_ERRORS.upstream;
+    }
+    renderQbit();
+  }
 
   // ---------- Settings drawer ----------
   const form = $('settings-form');
@@ -1258,7 +1376,7 @@
 
   // ---------- Boot ----------
   function renderAll() { applyLook(); tick(); renderShortcuts(); }
-  function refreshAll() { loadWeather(); loadClaude(); loadGitHub(); loadCalendar(); }
+  function refreshAll() { loadWeather(); loadClaude(); loadGitHub(); loadCalendar(); loadQbit(); }
 
   if (window.NewtabBuddy) window.NewtabBuddy.mount($('search-form'));
   renderAll();
@@ -1280,6 +1398,12 @@
   setInterval(loadWeather, 15 * 6e4);
   setInterval(loadGitHub, 15 * 6e4);
   setInterval(() => loadCalendar(true), 5 * 6e4);
+  setInterval(loadQbit, 5000); // downloads move fast; skipped while the tab is hidden
+  // re-fit the download list whenever the calendar beside it changes height (month change, data loaded, resize)
+  if ('ResizeObserver' in window) {
+    let lastH = 0;
+    new ResizeObserver(() => { const h = $('calendar').offsetHeight; if (h !== lastH) { lastH = h; renderQbit(); } }).observe($('calendar'));
+  } else window.addEventListener('resize', () => renderQbit());
   setInterval(() => { renderNextUp(); if (!cal.selected) renderCalendar(); }, 30 * 1000); // keep countdowns fresh
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); refreshAll(); } });
 })();

@@ -25,9 +25,12 @@ Then open `http://<homelab>:8080` and set it as your browser's homepage.
 | Variable | Required | What it does |
 | --- | --- | --- |
 | `CLAUDE_SESSION_KEY` | For Claude usage | Your claude.ai `sessionKey` cookie (see below). |
-| `ACCESS_TOKEN` | Recommended | If set, the page must send this token to read Claude usage and your calendar. Enter the same value in **Settings → Server → Access token**. |
+| `ACCESS_TOKEN` | Recommended | If set, the page must send this token to read Claude usage, your calendar and qBittorrent. Enter the same value in **Settings → Server → Access token**. |
 | `CALENDAR_ICS` | For the calendar | Your Google Calendar's secret iCal address (see below). For several calendars, separate them with commas. |
 | `CALENDAR_COLORS` | No | Colours for those calendars, in the same order, e.g. `#7AA2F7,#2FD25A`. |
+| `QBIT_URL` | For qBittorrent | Address of the qBittorrent Web UI as the container can reach it, e.g. `http://10.0.0.135:8090`. |
+| `QBIT_USERNAME` / `QBIT_PASSWORD` | For qBittorrent | The Web UI login. Leave both empty if qBittorrent skips login for this address (see below). |
+| `QBIT_PUBLIC_URL` | No | Where the card's **Open ↗** link goes, if different from `QBIT_URL` (e.g. `http://qbit.home`). |
 | `PORT` | No | Port inside the container. Default `8080`. |
 | `CACHE_SECONDS` | No | How long one usage reading is reused. Default `60`. |
 | `CLAUDE_ORG_ID` | No | Skip the organisation lookup if you have several. |
@@ -51,6 +54,14 @@ The secret address lets anyone who has it read that calendar, so keep it in `.en
 
 The page then shows your next event under the date (with a countdown) and a month card with dots on busy days and a **Coming up** list. Click a day to see its events, use ‹ › to change month, and set **Week starts on** in Settings. Repeating events, moved or skipped occurrences and time zones are all handled. The server re-reads the feed every 5 minutes; Google itself can take a few hours to update the secret address after you change an event.
 
+### Adding qBittorrent
+
+1. In qBittorrent, turn on **Tools → Options → Web UI** if it isn't already, and note the port.
+2. On the newtab container, set `QBIT_URL` to that address (the IP, not `localhost`), plus `QBIT_USERNAME` and `QBIT_PASSWORD`. In Unraid, set the password variable's Display to **masked**.
+3. Restart the container. The card shows up to four torrents with progress rings, total speeds, and an **Open ↗** link to the Web UI, and refreshes every 5 seconds while the tab is visible.
+
+The password stays on the server; the browser only sees the list of torrents. If the card says **Login failed**, check the login, and in qBittorrent's Web UI options make sure *Enable Host header validation* allows the address you used (or turn it off), and that too many failed logins haven't banned the container's IP. If qBittorrent is set to *Bypass authentication for clients in whitelisted IP subnets* and the container is in that subnet, you can leave the username and password empty.
+
 ### Do I need `ACCESS_TOKEN`?
 
 Your usage numbers aren't very sensitive, but anyone who can reach the server can read them. If the container is only reachable on your home network you can skip it. If you expose it through a reverse proxy or tunnel, set it, or put the whole site behind your proxy's login.
@@ -62,7 +73,8 @@ Your usage numbers aren't very sensitive, but anyone who can reach the server ca
 | Weather | [OpenWeatherMap](https://openweathermap.org) current weather + 3-hour forecast (free plan) | Free API key and a location in Settings |
 | GitHub activity | Contribution grid and streak from [github-contributions-api](https://github.com/grubersjoe/github-contributions-api); latest push from the GitHub REST API | Your username in Settings |
 | Claude usage | The newtab server, which reads claude.ai's own usage endpoints with `CLAUDE_SESSION_KEY` | Container env vars, plus the access token in Settings if you set one |
-| Calendar | Your Google Calendar's secret iCal address, read by the newtab server | `CALENDAR_ICS` on the container |
+| Calendar | Your Google Calendar's secret iCal address, read by the newtab server. Click a date to see that day's events; **Open ↗** goes to Google Calendar | `CALENDAR_ICS` on the container |
+| qBittorrent | The qBittorrent Web UI API, read by the newtab server | `QBIT_URL`, `QBIT_USERNAME`, `QBIT_PASSWORD` on the container |
 | Shortcuts | Edited in Settings. Each can have a custom icon (an image address or an upload); blank uses the site's favicon from Google's favicon service | — |
 
 Settings (widgets on/off, logo, clock format, accent colour, search engine, weather, GitHub username, shortcuts) are saved in each browser. Use **Export** / **Import** in Settings to copy them between browsers.
@@ -133,8 +145,9 @@ Needs Node 18 or newer. Open <http://localhost:8080>.
 ```
 public/            the page: index.html, style.css, app.js, particles.js, buddy.js, icon.svg
   manifest.json    optional: load public/ as a Firefox/Chrome add-on instead
-server/server.js   serves public/, /api/claude-usage and /api/calendar
+server/server.js   serves public/, /api/claude-usage, /api/calendar and /api/qbit
 server/calendar.js reads iCal feeds (repeats, time zones, exceptions)
+server/qbit.js     signs in to qBittorrent and summarises the torrent list
 assets/logo.png    Docker / Unraid icon (logo.svg is the source)
 Dockerfile
 docker-compose.yml example for your homelab
@@ -147,5 +160,6 @@ docker-compose.yml example for your homelab
 | --- | --- |
 | `GET /api/claude-usage` | `{ five_hour, seven_day, seven_day_opus, fetched_at }`. `401` if the access token is wrong, `502` with `error: session_expired` / `blocked` / `upstream` if claude.ai fails, `503` if `CLAUDE_SESSION_KEY` isn't set. |
 | `GET /api/calendar?start=…&end=…` | `{ events: [{ title, location, allDay, start, end, color, calendar }] }` for ISO dates at most 120 days apart. Same access token and errors as above. |
-| `GET /api/config` | `{ claude, calendar, tokenRequired }` |
+| `GET /api/qbit` | `{ webui, dl_speed, up_speed, counts, torrents: [{ name, kind, progress, size, done, dlspeed, upspeed, eta }] }`. `502` with `error: auth` / `offline` / `upstream`, `503` if `QBIT_URL` isn't set. |
+| `GET /api/config` | `{ claude, calendar, qbit, tokenRequired }` |
 | `GET /healthz` | `{ ok: true }`, used by the Docker health check. |

@@ -107,23 +107,40 @@
         </a>
       </section>
 
-      <section class="card calendar" id="calendar" data-widget="calendar" aria-label="Calendar">
-        <div class="cal-month">
+      <section class="cal-row" id="cal-row" aria-label="Calendar and downloads">
+        <div class="card calendar" id="calendar" data-widget="calendar" role="region" aria-label="Calendar">
           <div class="cal-head">
             <h2 id="cal-title">Calendar</h2>
+            <a class="card-link" id="cal-open" href="https://calendar.google.com" target="_blank" rel="noopener">Open ↗</a>
             <span class="cal-nav">
               <button type="button" class="mini-btn" id="cal-prev" aria-label="Previous month">‹</button>
               <button type="button" class="mini-btn" id="cal-next" aria-label="Next month">›</button>
             </span>
           </div>
           <div class="cal-grid" id="cal-grid"></div>
-        </div>
-        <div class="cal-side">
-          <div class="cal-side-head">
-            <h3 id="cal-side-title">Coming up</h3>
-            <a id="cal-open" href="https://calendar.google.com" target="_blank" rel="noopener">Open ↗</a>
+          <p class="cal-msg" id="cal-msg" hidden></p>
+          <div class="cal-pop" id="cal-pop" role="dialog" aria-labelledby="cal-pop-title" hidden>
+            <div class="cal-pop-head">
+              <h3 id="cal-pop-title"></h3>
+              <button type="button" class="mini-btn" id="cal-pop-close" aria-label="Close">✕</button>
+            </div>
+            <ul class="cal-list" id="cal-list"></ul>
+            <a class="card-link" id="cal-pop-open" href="https://calendar.google.com" target="_blank" rel="noopener">Open this day in Google Calendar ↗</a>
           </div>
-          <ul class="cal-list" id="cal-list"></ul>
+        </div>
+
+        <div class="card qbit" id="qbit" data-widget="qbit" role="region" aria-label="qBittorrent">
+          <div class="qb-head">
+            <span class="qb-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></svg>
+            </span>
+            <div class="qb-title">
+              <span class="qb-name"><h2>qBittorrent</h2><a class="card-link" id="qb-open" href="#" target="_blank" rel="noopener" hidden>Open ↗</a></span>
+              <span class="qb-summary" id="qb-summary">Loading…</span>
+            </div>
+            <div class="qb-speeds"><span class="down" id="qb-down"></span><span class="up" id="qb-up"></span></div>
+          </div>
+          <ul class="qb-list" id="qb-list"></ul>
         </div>
       </section>
     </main>
@@ -148,6 +165,7 @@
         <label class="toggle">Claude usage <input type="checkbox" name="show.claude"></label>
         <label class="toggle">GitHub activity <input type="checkbox" name="show.github"></label>
         <label class="toggle">Calendar <input type="checkbox" name="show.calendar"></label>
+        <label class="toggle">qBittorrent <input type="checkbox" name="show.qbit"></label>
         <label class="toggle">Turtle buddy <input type="checkbox" name="show.buddy"></label>
       </fieldset>
 

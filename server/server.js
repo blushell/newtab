@@ -11,6 +11,9 @@
  *   PUBLIC_DIR           folder with index.html etc. (default ../public next to this file)
  *   CALENDAR_ICS         Google Calendar "secret address in iCal format" (several: separate with commas)
  *   CALENDAR_COLORS      optional colours for those calendars, e.g. #7AA2F7,#2FD25A
+ *   QBIT_URL             qBittorrent Web UI address the server can reach (enables /api/qbit)
+ *   QBIT_USERNAME / QBIT_PASSWORD   qBittorrent Web UI login
+ *   QBIT_PUBLIC_URL      optional address for the "Open" link (defaults to QBIT_URL)
  *   CLAUDE_BASE          override https://claude.ai/api (testing only)
  */
 'use strict';
@@ -20,6 +23,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { parseICS, expandEvents } = require('./calendar');
+const qbit = require('./qbit');
 
 const PORT = Number(process.env.PORT) || 8080;
 const PUBLIC_DIR = path.resolve(process.env.PUBLIC_DIR || path.join(__dirname, '..', 'public'));
@@ -200,6 +204,18 @@ async function handleCalendar(req, res, url) {
   sendJson(res, 200, { events, failed });
 }
 
+// ---------- qBittorrent ----------
+async function handleQbit(req, res) {
+  if (!qbit.configured) return sendJson(res, 503, { error: 'not_configured', message: 'Set QBIT_URL on the container.' });
+  if (!tokenOk(req)) return sendJson(res, 401, { error: 'unauthorized' });
+  try {
+    sendJson(res, 200, await qbit.status());
+  } catch (err) {
+    log('qbittorrent failed:', err.kind || 'error', err.message);
+    sendJson(res, 502, { error: err.kind || 'upstream', message: err.message });
+  }
+}
+
 // ---------- HTTP ----------
 function sendJson(res, status, data, headers = {}) {
   const body = JSON.stringify(data);
@@ -238,9 +254,10 @@ const server = http.createServer((req, res) => {
   if (req.method !== 'GET' && req.method !== 'HEAD') return sendJson(res, 405, { error: 'method_not_allowed' });
   if (pathname === '/healthz') return sendJson(res, 200, { ok: true });
   if (pathname === '/api/config') {
-    return sendJson(res, 200, { claude: !!SESSION_KEY, calendar: CAL_URLS.length > 0, tokenRequired: !!ACCESS_TOKEN });
+    return sendJson(res, 200, { claude: !!SESSION_KEY, calendar: CAL_URLS.length > 0, qbit: qbit.configured, tokenRequired: !!ACCESS_TOKEN });
   }
   if (pathname === '/api/claude-usage') return void handleUsage(req, res);
+  if (pathname === '/api/qbit') return void handleQbit(req, res);
   if (pathname === '/api/calendar') return void handleCalendar(req, res, new URL(req.url, 'http://localhost')).catch((err) => { log('calendar error:', err.message); sendJson(res, 500, { error: 'internal' }); });
   if (pathname.startsWith('/api/')) return sendJson(res, 404, { error: 'not_found' });
   serveStatic(req, res, pathname);
@@ -250,6 +267,7 @@ server.listen(PORT, () => {
   log(`newtab listening on :${PORT}`);
   log(SESSION_KEY ? 'Claude usage: enabled' : 'Claude usage: disabled (CLAUDE_SESSION_KEY not set)');
   log(CAL_URLS.length ? `Calendar: ${CAL_URLS.length} feed(s)` : 'Calendar: disabled (CALENDAR_ICS not set)');
+  log(qbit.configured ? 'qBittorrent: enabled' : 'qBittorrent: disabled (QBIT_URL not set)');
   if (SESSION_KEY && !ACCESS_TOKEN) log('Note: ACCESS_TOKEN not set, so anyone who can reach this server can read your Claude usage.');
 });
 

@@ -208,7 +208,7 @@
   // ---------- Hide and seek: duck behind the search bar, peek out from behind another widget ----------
   let away = false, peekEl = null, peekBody = null, peekArt = null, peekFace = 1, peekTimers = [];
   const plater = (fn, ms) => { const t = setTimeout(fn, ms); peekTimers.push(t); return t; };
-  const PEEK_TARGETS = [['#weather', ['left']], ['#claude', ['left', 'top']], ['#github', ['right', 'top']], ['#calendar', ['left', 'right', 'top']]];
+  const PEEK_TARGETS = [['#weather', ['left']], ['#claude', ['left', 'top']], ['#github', ['right', 'top']], ['#calendar', ['left', 'top']], ['#qbit', ['right', 'top']]];
   const SHOW = 44; // how much of the turtle shows when peeking round a side
   function peekSpots() {
     const spots = [];
