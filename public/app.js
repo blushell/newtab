@@ -809,7 +809,8 @@
   const dayName = (d, now) => {
     if (dayKey(d) === dayKey(now)) return 'Today';
     if (dayKey(d) === dayKey(addDays(now, 1))) return 'Tomorrow';
-    return d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' });
+    // build "Thu 3" ourselves: some locales would give "3 Thu"
+    return `${d.toLocaleDateString(undefined, { weekday: 'short' })} ${d.getDate()}`;
   };
 
   function renderNextUp() {
@@ -823,7 +824,7 @@
     const rel = relLabel(next, now);
     $('next-dot').style.background = next.color || 'var(--accent)';
     $('next-title').textContent = next.title;
-    $('next-time').textContent = dayKey(next.s) === dayKey(now) ? timeFmt(next.s) : `${dayName(next.s, now)} ${timeFmt(next.s)}`;
+    $('next-time').textContent = dayKey(next.s) === dayKey(now) ? timeFmt(next.s) : `${dayName(next.s, now)}, ${timeFmt(next.s)}`;
     const chip = $('next-chip');
     chip.textContent = rel ? (rel.now ? `now · until ${timeFmt(next.e)}` : rel.text) : '';
     chip.classList.toggle('now', !!(rel && rel.now));

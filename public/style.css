@@ -105,12 +105,12 @@ button, input, select { font: inherit; }
 .center {
   width: 100%; max-width: 688px; margin: 0 auto;
   /* Spacing and clock size shrink on shorter windows so everything fits without scrolling */
-  padding: clamp(4px, 2.5vh - 8px, 56px) 24px clamp(12px, 2vh, 40px);
+  padding: clamp(4px, 2.5vh - 8px, 56px) 24px clamp(8px, 2vh - 6px, 40px);
   display: flex; flex-direction: column; align-items: center; gap: clamp(12px, 2.6vh - 6px, 28px);
 }
 .clock { text-align: center; }
 .time {
-  font-family: "Space Grotesk", sans-serif; font-weight: 300; font-size: clamp(64px, 13vh - 40px, 128px); line-height: 1;
+  font-family: "Space Grotesk", sans-serif; font-weight: 300; font-size: clamp(64px, 13vh - 46px, 128px); line-height: 1;
   letter-spacing: -0.04em; color: var(--white); font-variant-numeric: tabular-nums;
 }
 .time .ampm { font-size: 36px; letter-spacing: 0; color: var(--muted); margin-left: 8px; }
@@ -308,7 +308,7 @@ a.card:hover { border-color: #3A404A; }
 .cal-empty { padding: 10px 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
 
 /* Turtle buddy (buddy.js) */
-.search.with-buddy { margin-top: 10px; }
+.search.with-buddy { margin-top: clamp(16px, 3vh - 6px, 30px); } /* room for the turtle under the date */
 .buddy { position: absolute; bottom: calc(100% - 2px); left: 12px; width: 66px; height: 33px; z-index: 4; pointer-events: none; }
 .buddy-clip { position: absolute; left: -24px; right: -24px; bottom: 0; height: 90px; overflow: hidden; pointer-events: none; } /* hides it "behind" the bar */
 .buddy-body {

@@ -113,12 +113,20 @@
   let root, body, art, fx, bubble, form;
   let enabled = false, motion = true;
   let x = 0, facing = 1, frame = 'idle';
-  let busy = false, sleeping = false, walking = false;
+  let busy = false, sleeping = false, walking = false, reacting = false;
+  let walkLegs = 0, walkEnd = 0, munchTimer = 0, leafEl = null;
   let timers = [];
   let lastActivity = Date.now();
   let clicks = [];
   const later = (fn, ms) => { const t = setTimeout(fn, ms); timers.push(t); return t; };
-  const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
+  const clearTimers = () => { timers.forEach(clearTimeout); timers = []; }; // idle activities
+  let reactTimers = [], kickTimer = 0, blinkTimer = 0;
+  const rlater = (fn, ms) => { const t = setTimeout(fn, ms); reactTimers.push(t); return t; };
+  function clearReaction() {
+    reactTimers.forEach(clearTimeout); reactTimers = [];
+    clearInterval(kickTimer);
+    if (body) body.classList.remove('wobble', 'spin', 'flipped');
+  }
   const rand = (a, b) => a + Math.random() * (b - a);
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
   const maxX = () => Math.max(0, (form ? form.clientWidth : 600) - SPRITE_W - 24);
@@ -166,6 +174,7 @@
 
   // ---------- Idle behaviours ----------
   function walkTo(target, then) {
+    if (reacting) return; // a click reaction is in charge; it calls done() itself
     if (!motion) { then && then(); return; }
     target = Math.max(0, Math.min(maxX(), target));
     const dist = Math.abs(target - x);
@@ -175,8 +184,20 @@
     const ms = dist / 38 * 1000;
     place(target, ms);
     let step = 0;
-    const legs = setInterval(() => { if (!sleeping) setFrame(step++ % 2 ? 'walk1' : 'walk2'); }, 150);
-    later(() => { clearInterval(legs); walking = false; setFrame('idle'); then && then(); }, ms);
+    walkLegs = setInterval(() => { if (!sleeping) setFrame(step++ % 2 ? 'walk1' : 'walk2'); }, 150);
+    walkEnd = later(() => { clearInterval(walkLegs); walking = false; setFrame('idle'); then && then(); }, ms);
+  }
+  // Stop whatever it's doing right where it is (mid-walk, mid-snack).
+  function halt() {
+    if (walking) {
+      clearInterval(walkLegs); clearTimeout(walkEnd);
+      const here = root.getBoundingClientRect().left - form.getBoundingClientRect().left - 12;
+      place(here); // cancels the sliding transition
+      walking = false;
+    }
+    clearInterval(munchTimer);
+    if (leafEl) { leafEl.remove(); leafEl = null; }
+    setFrame('idle');
   }
   const IDLE_ACTIONS = [
     [4, () => walkTo(rand(0, maxX()), done)],
@@ -208,27 +229,29 @@
     const leafX = target + (facing > 0 ? SPRITE_W - 6 : -9);
     leaf.style.left = (12 + leafX) + 'px';
     form.append(leaf);
-    later(() => walkTo(target, () => {
+    leafEl = leaf;
+    later(() => { if (reacting) return; walkTo(target, () => {
       setFacing(leafX > x ? 1 : -1);
       let n = 0;
-      const munch = setInterval(() => {
+      munchTimer = setInterval(() => {
         setFrame(n % 2 ? 'idle' : 'chew');
         leaf.style.transform = `scale(${Math.max(0.2, 1 - n * 0.14)})`;
         if (++n > 6) {
-          clearInterval(munch); leaf.remove(); setFrame('happy');
+          clearInterval(munchTimer); leaf.remove(); leafEl = null; setFrame('happy');
           particle('plus');
           later(() => { setFrame('idle'); done(); }, 900);
         }
       }, 260);
-    }), 500);
+    }); }, 500);
   }
   function blinkLoop() {
-    later(() => {
+    clearTimeout(blinkTimer);
+    blinkTimer = setTimeout(() => {
       if (enabled && !sleeping && !busy && frame === 'idle') {
         setFrame('blink');
         setTimeout(() => { if (frame === 'blink') setFrame('idle'); }, 140);
       }
-      blinkLoop();
+      if (enabled) blinkLoop();
     }, rand(2500, 6000));
   }
 
@@ -259,16 +282,20 @@
     activity();
     const now = Date.now();
     clicks = clicks.filter((t) => now - t < 2500).concat(now);
-    if (busy && clicks.length < 3) return;
-    busy = true;
+    if (reacting && clicks.length < 3) return;
+    clearTimers();      // cancel the idle activity in progress (and the next one queued)
+    clearReaction();    // and any reaction still playing
+    halt();
+    busy = true; reacting = true;
+    const finish = () => { reacting = false; done(); };
     if (clicks.length >= 3) {
       // too many pokes: flips over and kicks its legs
       clicks = [];
       body.classList.add('flipped');
       let n = 0;
-      const kick = setInterval(() => setFrame(n++ % 2 ? 'walk1' : 'walk2'), 120);
+      kickTimer = setInterval(() => setFrame(n++ % 2 ? 'walk1' : 'idle'), 110); // legs flail in the air
       say(pick(['Whoa!', 'Help, I’m upside down!', 'Not again…']));
-      later(() => { clearInterval(kick); body.classList.remove('flipped'); setFrame('idle'); hop(); done(); }, 2200);
+      rlater(() => { clearInterval(kickTimer); body.classList.remove('flipped'); setFrame('idle'); hop(); finish(); }, 2200);
       return;
     }
     const r = Math.random();
@@ -276,20 +303,20 @@
       // hides in its shell, wobbles, pops back out
       setFrame('shell');
       body.classList.add('wobble');
-      later(() => {
+      rlater(() => {
         body.classList.remove('wobble');
         setFrame('idle'); hop(); particle('bang');
-        later(done, 500);
+        rlater(finish, 500);
       }, 1400);
     } else if (r < 0.8) {
       setFrame('happy'); hop();
       particle('heart', { dx: -8 }); particle('heart', { dx: 6, delay: 180 }); particle('heart', { dx: -1, delay: 360 });
       say(pick(['Hi!', 'Hehe', ':)', 'Hello friend', 'Boop!']), 1600);
-      later(() => { setFrame('idle'); done(); }, 1200);
+      rlater(() => { setFrame('idle'); finish(); }, 1200);
     } else {
       body.classList.add('spin');
       particle('plus');
-      later(() => { body.classList.remove('spin'); done(); }, 700);
+      rlater(() => { body.classList.remove('spin'); finish(); }, 700);
     }
   }
 
@@ -356,8 +383,8 @@
     window.addEventListener('resize', () => { if (root) place(x); });
   }
   function start() {
-    clearTimers();
-    busy = false; walking = false;
+    clearTimers(); clearReaction(); clearTimeout(blinkTimer);
+    busy = false; walking = false; reacting = false;
     place(rand(0, maxX()));
     setFacing(Math.random() < 0.5 ? 1 : -1);
     setFrame('idle');
@@ -376,7 +403,7 @@
       enabled = on;
       root.hidden = !on;
       form.classList.toggle('with-buddy', on);
-      if (on) start(); else { clearTimers(); sleeping = false; clearTimeout(zTimer); }
+      if (on) start(); else { clearTimers(); clearReaction(); clearTimeout(blinkTimer); halt(); sleeping = false; clearTimeout(zTimer); }
     },
     setMotion(allowed) {
       if (allowed === motion) return;
