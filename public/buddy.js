@@ -157,13 +157,19 @@
   let bubbleTimer = 0;
   function say(text, ms = 2600) {
     if (!bubble) return;
-    bubble.textContent = text;
+    bubble.firstChild.textContent = text;
     bubble.hidden = false;
-    // keep the bubble inside the search bar's width
+    bubble.classList.remove('pop'); void bubble.offsetWidth; bubble.classList.add('pop');
+    // keep the bubble inside the search bar's width...
     const w = bubble.offsetWidth;
-    const want = SPRITE_W / 2 - w / 2;
-    const minLeft = -x - 6, maxLeft = (form.clientWidth - 24) - x - w + 6;
-    bubble.style.left = Math.max(minLeft, Math.min(maxLeft, want)) + 'px';
+    const headX = facing > 0 ? 57 : 9; // where the turtle's head is in the sprite
+    const want = headX - w / 2;
+    const minLeft = -x + 3, maxLeft = (form.clientWidth - 24) - x - w - 3;
+    const left = Math.round(Math.max(minLeft, Math.min(maxLeft, want)));
+    bubble.style.left = left + 'px';
+    // ...and point its tail at the turtle's head, snapped to the 3px pixel grid
+    const tail = Math.max(6, Math.min(w - 15, headX - left - 4));
+    bubble.style.setProperty('--tail', Math.round(tail / 3) * 3 + 'px');
     clearTimeout(bubbleTimer);
     bubbleTimer = setTimeout(() => { bubble.hidden = true; }, ms);
   }
@@ -366,6 +372,7 @@
     root.classList.toggle('still', !motion);
     fx = mk('div', 'buddy-fx');
     bubble = mk('div', 'buddy-bubble');
+    bubble.append(mk('span', 'buddy-bubble-text'));
     bubble.hidden = true;
     const clip = mk('div', 'buddy-clip');
     body = mk('button', 'buddy-body');

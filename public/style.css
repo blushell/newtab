@@ -335,10 +335,30 @@ a.card:hover { border-color: #3A404A; }
   100% { transform: translate(-50%, -30px); opacity: 0; }
 }
 @keyframes buddy-float { 0% { transform: translate(-50%, 0); opacity: 0; } 20% { opacity: .9; } 100% { transform: translate(0, -34px); opacity: 0; } }
+/* Pixel speech bubble: notched corners from 3px "border" shadows, a stepped tail, and a pixel font */
 .buddy-bubble {
-  position: absolute; bottom: 46px; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  padding: 5px 9px; background: #E6E8EB; color: #12161C; font-size: 12px; font-weight: 600;
-  border: 2px solid #12161C; box-shadow: 3px 3px 0 rgba(0, 0, 0, .35); pointer-events: none;
+  --ink: #1C2A1F; --paper: #F4F1E8; --tail: 24px;
+  position: absolute; bottom: 47px; padding: 4px 9px 5px; /* tail tip lands just above the turtle */
+  background: var(--paper); color: var(--ink); pointer-events: none;
+  font-family: "Pixelify Sans", ui-monospace, monospace; font-size: 14px; font-weight: 500; line-height: 1.15;
+  -webkit-font-smoothing: none; -moz-osx-font-smoothing: unset;
+  box-shadow:
+    0 -3px var(--ink), 0 3px var(--ink), -3px 0 var(--ink), 3px 0 var(--ink),   /* outline, corners left notched */
+    3px 6px rgba(0, 0, 0, .35), 6px 3px rgba(0, 0, 0, .35), 0 6px rgba(0, 0, 0, .35); /* chunky drop shadow */
+  transform-origin: var(--tail) 100%;
+}
+.buddy-bubble.pop { animation: buddy-pop .2s steps(3, end) both; }
+@keyframes buddy-pop { from { transform: scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
+.buddy-bubble-text { display: block; max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Tail, drawn pixel by pixel (each shadow is one 3px pixel), pointing down at the turtle */
+.buddy-bubble::after {
+  content: ""; position: absolute; top: 100%; left: var(--tail); width: 3px; height: 3px; background: var(--paper);
+  box-shadow:
+    3px 0 var(--paper), 6px 0 var(--paper),
+    0 3px var(--ink), 3px 3px var(--paper), 6px 3px var(--paper), 9px 3px var(--ink),
+    0 6px var(--ink), 3px 6px var(--paper), 6px 6px var(--ink),
+    0 9px var(--ink), 3px 9px var(--ink),
+    9px 6px rgba(0, 0, 0, .35), 6px 9px rgba(0, 0, 0, .35), 3px 12px rgba(0, 0, 0, .35);
 }
 .buddy.still .buddy-body { animation: none !important; transition: none !important; }
 .buddy-leaf { position: absolute; bottom: calc(100% - 2px); z-index: 3; line-height: 0; transform-origin: bottom center; transition: transform .2s; pointer-events: none; }
