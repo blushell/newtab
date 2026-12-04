@@ -433,7 +433,11 @@
       return ['http:', 'https:'].includes(url.protocol) ? url : null;
     } catch { return null; }
   }
-  const faviconFor = (url) => `https://www.google.com/s2/favicons?domain=${encodeURIComponent(url.hostname)}&sz=64`;
+  // On the Docker server, icons come through it (fetched once, then cached); elsewhere straight from Google.
+  const viaServer = /^https?:$/.test(location.protocol) && !location.hostname.endsWith('github.io');
+  const faviconFor = (url) => viaServer
+    ? `api/icon?host=${encodeURIComponent(url.hostname)}`
+    : `https://www.google.com/s2/favicons?domain=${encodeURIComponent(url.hostname)}&sz=64`;
   // A custom icon may be a web address or an uploaded image (stored as a data: URL).
   function customIcon(s) {
     const v = (s.icon || '').trim();

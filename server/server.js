@@ -24,6 +24,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { parseICS, expandEvents } = require('./calendar');
 const qbit = require('./qbit');
+const { getIcon } = require('./icons');
 
 const PORT = Number(process.env.PORT) || 8080;
 const PUBLIC_DIR = path.resolve(process.env.PUBLIC_DIR || path.join(__dirname, '..', 'public'));
@@ -216,6 +217,29 @@ async function handleQbit(req, res) {
   }
 }
 
+// ---------- Shortcut icons ----------
+async function handleIcon(req, res, url) {
+  try {
+    const icon = await getIcon(url.searchParams.get('host'));
+    if (!icon) {
+      res.writeHead(404, { ...SECURITY_HEADERS, 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=86400' });
+      return res.end('No icon');
+    }
+    res.writeHead(200, {
+      ...SECURITY_HEADERS,
+      'Content-Type': icon.type,
+      'Content-Length': icon.body.length,
+      // the browser keeps it for a week, so new tabs don't ask again
+      'Cache-Control': 'public, max-age=604800, stale-while-revalidate=86400',
+    });
+    res.end(req.method === 'HEAD' ? undefined : icon.body);
+  } catch (err) {
+    if (err.kind === 'bad_host') return sendJson(res, 400, { error: 'bad_host' });
+    log('icon error:', err.message);
+    sendJson(res, 500, { error: 'internal' });
+  }
+}
+
 // ---------- HTTP ----------
 function sendJson(res, status, data, headers = {}) {
   const body = JSON.stringify(data);
@@ -239,7 +263,8 @@ function serveStatic(req, res, pathname) {
     const headers = {
       ...SECURITY_HEADERS,
       'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream',
-      'Cache-Control': 'no-cache', // always revalidate, so updates to the image show up straight away
+      // fonts never change, so keep them; everything else revalidates so updates to the image show up straight away
+      'Cache-Control': rel.startsWith('/fonts/') ? 'public, max-age=31536000, immutable' : 'no-cache',
       ETag: etag,
     };
     if (req.headers['if-none-match'] === etag) { res.writeHead(304, headers); return res.end(); }
@@ -258,6 +283,7 @@ const server = http.createServer((req, res) => {
   }
   if (pathname === '/api/claude-usage') return void handleUsage(req, res);
   if (pathname === '/api/qbit') return void handleQbit(req, res);
+  if (pathname === '/api/icon') return void handleIcon(req, res, new URL(req.url, 'http://localhost'));
   if (pathname === '/api/calendar') return void handleCalendar(req, res, new URL(req.url, 'http://localhost')).catch((err) => { log('calendar error:', err.message); sendJson(res, 500, { error: 'internal' }); });
   if (pathname.startsWith('/api/')) return sendJson(res, 404, { error: 'not_found' });
   serveStatic(req, res, pathname);

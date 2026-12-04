@@ -31,6 +31,7 @@ Then open `http://<homelab>:8080` and set it as your browser's homepage.
 | `QBIT_URL` | For qBittorrent | Address of the qBittorrent Web UI as the container can reach it, e.g. `http://10.0.0.135:8090`. |
 | `QBIT_USERNAME` / `QBIT_PASSWORD` | For qBittorrent | The Web UI login. Leave both empty if qBittorrent skips login for this address (see below). |
 | `QBIT_PUBLIC_URL` | No | Where the card's **Open ↗** link goes, if different from `QBIT_URL` (e.g. `http://qbit.home`). |
+| `ICON_CACHE_DIR` | No | Where shortcut icons are kept. Default `/tmp/newtab-icons`; map it to a volume if you want them to survive image updates. |
 | `PORT` | No | Port inside the container. Default `8080`. |
 | `CACHE_SECONDS` | No | How long one usage reading is reused. Default `60`. |
 | `CLAUDE_ORG_ID` | No | Skip the organisation lookup if you have several. |
@@ -75,7 +76,7 @@ Your usage numbers aren't very sensitive, but anyone who can reach the server ca
 | Claude usage | The newtab server, which reads claude.ai's own usage endpoints with `CLAUDE_SESSION_KEY` | Container env vars, plus the access token in Settings if you set one |
 | Calendar | Your Google Calendar's secret iCal address, read by the newtab server. Click a date to see that day's events; **Open ↗** goes to Google Calendar | `CALENDAR_ICS` on the container |
 | qBittorrent | The qBittorrent Web UI API, read by the newtab server | `QBIT_URL`, `QBIT_USERNAME`, `QBIT_PASSWORD` on the container |
-| Shortcuts | Edited in Settings. Each can have a custom icon (an image address or an upload); blank uses the site's favicon from Google's favicon service | — |
+| Shortcuts | Edited in Settings. Each can have a custom icon (an image address or an upload); blank uses the site's favicon from Google's favicon service, which the newtab server fetches once and keeps (and your browser keeps for a week), so icons show instantly | — |
 
 Settings (widgets on/off, logo, clock format, accent colour, search engine, weather, GitHub username, shortcuts) are saved in each browser. Use **Export** / **Import** in Settings to copy them between browsers.
 
@@ -144,10 +145,12 @@ Needs Node 18 or newer. Open <http://localhost:8080>.
 
 ```
 public/            the page: index.html, style.css, app.js, particles.js, buddy.js, icon.svg
+  fonts/           Inter, Space Grotesk, Pixelify Sans (self-hosted, OFL) so the page never waits on Google
   manifest.json    optional: load public/ as a Firefox/Chrome add-on instead
 server/server.js   serves public/, /api/claude-usage, /api/calendar and /api/qbit
 server/calendar.js reads iCal feeds (repeats, time zones, exceptions)
 server/qbit.js     signs in to qBittorrent and summarises the torrent list
+server/icons.js    fetches and caches shortcut icons
 assets/logo.png    Docker / Unraid icon (logo.svg is the source)
 Dockerfile
 docker-compose.yml example for your homelab
@@ -161,5 +164,6 @@ docker-compose.yml example for your homelab
 | `GET /api/claude-usage` | `{ five_hour, seven_day, seven_day_opus, fetched_at }`. `401` if the access token is wrong, `502` with `error: session_expired` / `blocked` / `upstream` if claude.ai fails, `503` if `CLAUDE_SESSION_KEY` isn't set. |
 | `GET /api/calendar?start=…&end=…` | `{ events: [{ title, location, allDay, start, end, color, calendar }] }` for ISO dates at most 120 days apart. Same access token and errors as above. |
 | `GET /api/qbit` | `{ webui, dl_speed, up_speed, counts, torrents: [{ name, kind, progress, size, done, dlspeed, upspeed, eta }] }`. `502` with `error: auth` / `offline` / `upstream`, `503` if `QBIT_URL` isn't set. |
+| `GET /api/icon?host=github.com` | The site's icon (cached), or `404` if it has none. Only a plain hostname is accepted. |
 | `GET /api/config` | `{ claude, calendar, qbit, tokenRequired }` |
 | `GET /healthz` | `{ ok: true }`, used by the Docker health check. |
